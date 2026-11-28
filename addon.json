@@ -2,46 +2,30 @@
   "schema": 1,
   "id": "hero-head-join",
   "name": "Hero Head Join",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": {
     "name": "Matt",
     "url": "https://github.com/matthewschwarze"
   },
   "licence": "Apache-2.0",
-  "summary": "Builds a character's head again from close crops of the same pictures as the body (front + back, or all four) and joins it on with a cleaner neck join. One tool; the usual choices up front, the rest in one advanced box.",
+  "summary": "Joins the head of a finished hero again with a cleaner neck join: no second ears, flaps or torn collar. Pick the hero model, a neck and collar preset, done; the rest in one advanced box.",
   "runs": "local",
   "needs": {
     "assetfurnace": ">=0.6.0",
     "blender": ">=4.2",
-    "setup": "Pixal3D (with its own clean-up dump), the auto-rig and the Hero face upscaler, from AssetFurnace's Setup page"
+    "setup": "AssetFurnace's Hero finish (to make the hero model this re-joins)"
   },
-  "models": [
-    {
-      "name": "Pixal3D (AssetFurnace's own): builds the head from its crop",
-      "licence": "MIT (code and flow weights); DINOv3 License (bundled image encoder)",
-      "size": "set up on AssetFurnace's Setup page; this add-on downloads nothing"
-    },
-    {
-      "name": "Real-ESRGAN x4plus (AssetFurnace's upscaler): enlarges the head's crop",
-      "licence": "BSD-3-Clause",
-      "size": "67 MB, set up on AssetFurnace's Setup page; this add-on downloads nothing"
-    },
-    {
-      "name": "AssetFurnace's auto-rig: a throwaway rig of the body that finds its head",
-      "licence": "see AssetFurnace's Setup page",
-      "size": "set up on AssetFurnace's Setup page; this add-on downloads nothing"
-    }
-  ],
+  "models": [],
   "tools": [
     {
-      "id": "head",
-      "label": "Build a hero head",
-      "hint": "Pick the body's raw 3D build (made from front + back, or four pictures). The head is built again from the same pictures, cropped close, and joined on. GPU, about 15-25 min.",
+      "id": "join",
+      "label": "Re-join a hero head",
+      "hint": "Pick a finished hero (the hero.glb of a Hero finish). Its head is joined again with this add-on's neck join and the finished model comes out as a new version; the original is not changed. A few minutes, mostly CPU.",
       "inputs": [
         {
-          "id": "body",
+          "id": "model",
           "type": "model",
-          "label": "Body: the raw 3D build (front + back, or four pictures)"
+          "label": "Hero model: a Hero finish's hero.glb (output/hero/NAME/hero.glb)"
         },
         {
           "id": "preset",
@@ -55,20 +39,10 @@
           ]
         },
         {
-          "id": "quality",
-          "type": "choice",
-          "label": "Head quality",
-          "choices": [
-            "standard",
-            "high",
-            "fast"
-          ]
-        },
-        {
           "id": "advanced",
           "type": "text",
           "optional": true,
-          "label": "Advanced (optional), e.g. neck-fit-depth=0.2, without=cap+patch, seed=7 (see the README)"
+          "label": "Advanced (optional), e.g. neck-fit-depth=0.2, without=cap+patch (see the README)"
         }
       ],
       "run": [
@@ -81,12 +55,10 @@
         "addon_run.py",
         "--",
         "{out}",
-        "--body",
-        "{body}",
+        "--model",
+        "{model}",
         "--preset",
         "{preset}",
-        "--quality",
-        "{quality}",
         "--advanced",
         "{advanced}"
       ],

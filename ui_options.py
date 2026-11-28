@@ -1,8 +1,9 @@
-"""The tool's fields as the route's flags. No third-party imports: Blender's own Python runs this.
+"""The fields as the route's flags. No third-party imports: Blender's own Python runs this.
 
-Three fields: a neck and collar preset, a head quality, and one optional text box for everything else. AssetFurnace's
-add-on page can't hide fields, so the advanced options live in that one box, as `name=value` pairs or bare names,
-separated by commas: `neck-fit-depth=0.2, without=cap+patch, seed=7`.
+The studio tool (re-join a hero head) has a neck and collar preset and one optional text box for everything else.
+AssetFurnace's add-on page can't hide fields, so the advanced options live in that one box, as `name=value` pairs or
+bare names, separated by commas: `neck-fit-depth=0.2, without=cap+patch`. The whole route, command line only, also
+takes a head quality and the build options (`route_flags`).
 """
 
 from __future__ import annotations
@@ -32,7 +33,7 @@ ADVANCED = {
     "neck-bridge": ("switch", "--neck-bridge", None),
     "skull-fit": ("switch", "--skull-fit", None),
     "liner": ("number", "--liner", (0.0, 1.0)),
-    "head-views": ("choice", "--head-views", ("all", "front")),
+    "head-views": ("choice", "--head-views", ("front", "four", "all")),
     "body-faces": ("whole", "--body-faces", (1000, 200000)),
     "head-faces": ("whole", "--head-faces", (1000, 200000)),
     "head-steps": ("whole", "--head-steps", (1, 50)),
@@ -41,7 +42,11 @@ ADVANCED = {
 ON, OFF = {"on", "yes", "true", "1", ""}, {"off", "no", "false", "0"}
 
 
-def parse_advanced(text: str) -> list[tuple[str, str]]:
+JOIN_ONLY = ("neck-fit", "neck-fit-paint-only", "neck-fit-body", "neck-fit-depth", "keep-collar", "without",
+             "neck-bridge", "skull-fit", "liner")   # what a re-join can change: the head and body are already built
+
+
+def parse_advanced(text: str, allowed: tuple[str, ...] = tuple(ADVANCED)) -> list[tuple[str, str]]:
     """TEXT as (name, value) pairs; refuses an unknown name or a bad value with a readable message."""
     pairs = []
     for item in (part.strip() for part in text.replace(";", ",").split(",")):
@@ -49,8 +54,8 @@ def parse_advanced(text: str) -> list[tuple[str, str]]:
             continue
         name, _, value = (piece.strip() for piece in item.partition("="))
         name = name.lower().replace("_", "-").replace(" ", "-")
-        if name not in ADVANCED:
-            raise ValueError(f"advanced: unknown option {name!r} (one of {', '.join(ADVANCED)})")
+        if name not in allowed:
+            raise ValueError(f"advanced: unknown option {name!r} (one of {', '.join(allowed)})")
         kind, _flag, limits = ADVANCED[name]
         value = value.lower()
         if kind == "switch" and value not in ON | OFF:
@@ -76,17 +81,25 @@ def parse_advanced(text: str) -> list[tuple[str, str]]:
     return pairs
 
 
-def route_flags(preset: str, quality: str, advanced: str = "") -> list[str]:
-    """The route's flags for the three fields. Advanced options come last and win over the preset."""
+def join_flags(preset: str, advanced: str = "") -> list[str]:
+    """The route's join flags for a re-join: the preset, then the join options of the advanced box."""
+    return route_flags(preset, None, advanced, JOIN_ONLY)
+
+
+def route_flags(preset: str, quality: str | None, advanced: str = "",
+                allowed: tuple[str, ...] = tuple(ADVANCED)) -> list[str]:
+    """The route's flags for the fields (QUALITY None: no sizes or steps, a re-join). Advanced options come last and
+    win over the preset."""
     if preset not in PRESETS:
         raise ValueError(f"preset: one of {', '.join(PRESETS)}, not {preset!r}")
-    if quality not in QUALITY:
+    if quality is not None and quality not in QUALITY:
         raise ValueError(f"head quality: one of {', '.join(QUALITY)}, not {quality!r}")
-    body, head, steps = QUALITY[quality]
     switches = {flag: True for flag in BASE + PRESETS[preset] if flag.startswith("--") and flag not in ("--cut-at", "--liner")}
-    values = {"--cut-at": "neck", "--liner": "0", "--body-faces": str(body), "--head-faces": str(head),
-              "--head-steps": str(steps)}
-    for name, value in parse_advanced(advanced):
+    values = {"--cut-at": "neck", "--liner": "0"}
+    if quality is not None:
+        body, head, steps = QUALITY[quality]
+        values.update({"--body-faces": str(body), "--head-faces": str(head), "--head-steps": str(steps)})
+    for name, value in parse_advanced(advanced, allowed):
         kind, flag, _limits = ADVANCED[name]
         if kind == "switch":
             switches[flag] = value not in OFF

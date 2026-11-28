@@ -70,9 +70,12 @@ def main() -> int:
     parser.add_argument("--right", type=Path, default=None,
                         help="the subject's right side, with --left and --back (a four-view body)")
     parser.add_argument("--left", type=Path, default=None, help="the subject's left side, with --right")
-    parser.add_argument("--head-views", choices=("all", "front"), default="all",
-                        help="all (default): the head is built from the same pictures as the body (front + back, "
-                             "or four), cropped alike; front: from the front crop alone, as AssetFurnace's route")
+    parser.add_argument("--head-views", choices=("front", "four", "all"), default="front",
+                        help="front (default): the head is built from the front crop alone, as AssetFurnace's route. "
+                             "four (in test): a four-view body's head from all four pictures, cropped alike; the "
+                             "shape came out right, the paint did not (a smeared back of the head on zz_join_bald, a "
+                             "doubled nose and mouth on zz_goddess4v, 2026-11-28). all: from front + back too (they say nothing about depth: the head came "
+                             "out stretched, a test only)")
     parser.add_argument("--auto-collar", action="store_true",
                         help="join again with --keep-collar when the body's collar stands well above the cut "
                              "(a tenth of the head's height or more)")
@@ -187,7 +190,10 @@ def main() -> int:
             others[side] = out / f"{side}.png"
             if not others[side].exists():
                 shutil.copy(getattr(args, side), others[side])
-    if args.head_views == "front":
+    if args.head_views == "front" or (args.head_views == "four" and "right" not in others):
+        # Front + back alone say nothing about depth: a head built from them came out half as long again front to
+        # back (zz_join_bald, 2026-11-28). Only the sides pin the depth down, so without them the head is built from
+        # the front crop, as AssetFurnace's route does.
         others = {}
     cutout = out / "picture_cutout.png"
     if run.step("cut-out", cutout):

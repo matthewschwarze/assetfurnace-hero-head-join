@@ -2,7 +2,6 @@
 builds from the manifest."""
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
@@ -43,7 +42,7 @@ def test_advanced_options_win_over_the_preset():
     ("neck-fit-depth=deep", "needs a number"),
     ("liner=2", "from 0 to 1"),
     ("seed=1.5", "whole number"),
-    ("head-views=side", "one of all, front"),
+    ("head-views=side", "one of front, four, all"),
     ("without=hat", "without takes"),
 ])
 def test_a_bad_advanced_option_is_refused_with_a_readable_message(text, message):
@@ -57,42 +56,50 @@ def test_without_needs_a_kept_collar():
     assert "--keep-collar-without" in ui_options.route_flags("auto", "standard", "without=cap")
 
 
-def _build(tmp_path, sides=("back",)):
-    """A raw 3D build as AssetFurnace's Pixal3D route leaves it: model, cameras, dump, record naming its pictures."""
-    body = tmp_path / "run" / "body.glb"
-    body.parent.mkdir()
-    body.write_bytes(b"glb")
-    (tmp_path / "run" / "body.svviews").mkdir()
-    (tmp_path / "run" / "body.svviews" / "transforms.json").write_text("{}")
-    (tmp_path / "run" / "body.post.bin").write_bytes(b"")
-    record = {}
-    for side, key in (("front", "input"), *((s, f"{s}_input") for s in sides)):
-        picture = tmp_path / f"{side}.png"
-        picture.write_bytes(b"png")
-        record[key] = {"path": str(picture)}
-    body.with_suffix(".provenance.json").write_text(json.dumps(record))
-    return body
+def test_a_re_join_takes_join_options_only():
+    flags = ui_options.join_flags("auto", "neck-fit-depth=0.2, without=cap")
+    assert "--auto-collar" in flags and "--head-faces" not in flags and "--head-steps" not in flags
+    with pytest.raises(ValueError, match="unknown option 'head-faces'"):
+        ui_options.join_flags("auto", "head-faces=30000")
 
 
-def test_the_pictures_come_from_the_body_build(tmp_path):
-    body = _build(tmp_path, ("back", "right", "left"))
-    assert sorted(addon_run.body_pictures(body)) == ["back", "front", "left", "right"]
+def _hero_run(tmp_path):
+    """A finished hero run as the Hero finish leaves it: every part as its own file, plus the join's outputs."""
+    run = tmp_path / "output" / "hero" / "zz"
+    run.mkdir(parents=True)
+    for name in (*addon_run.NEEDED, *addon_run.REDO, "run.log", "head_crop.png"):
+        (run / name).write_bytes(name.encode())
+    (run / "check").mkdir()
+    (run / "check" / "head_front.png").write_bytes(b"old")
+    return run
 
 
-def test_a_front_only_build_is_refused(tmp_path):
-    with pytest.raises(ValueError, match="front picture alone"):
-        addon_run.body_pictures(_build(tmp_path, ()))
+def test_the_run_is_copied_without_the_join_s_outputs_and_the_original_stays_as_it_was(tmp_path):
+    run = _hero_run(tmp_path)
+    copy = tmp_path / "out" / "run"
+    addon_run.copy_run(run, copy)
+    assert all((copy / name).is_file() for name in addon_run.NEEDED)
+    assert not any((copy / name).exists() for name in addon_run.REDO) and not (copy / "check").exists()
+    (copy / "run.log").write_text("appended by the route")                 # text: a copy of its own
+    assert (run / "run.log").read_bytes() == b"run.log"
+    assert (copy / "body.glb").stat().st_ino == (run / "body.glb").stat().st_ino   # big files: hard links
+
+
+def test_a_model_from_anywhere_but_a_hero_run_is_refused(tmp_path):
+    stray = tmp_path / "stray.glb"
+    stray.write_bytes(b"glb")
+    with pytest.raises(ValueError, match="not from a finished hero run"):
+        addon_run.hero_run(stray)
 
 
 def test_the_manifest_s_command_reaches_the_route(tmp_path):
     manifest = ai.read_manifest(HERE / "addon.json")
     (tool,) = manifest.tools
-    body = _build(tmp_path, ("back", "right", "left"))
-    raw = {"body": str(body), "preset": "stand collar", "quality": "fast", "advanced": ""}
+    run = _hero_run(tmp_path)
+    raw = {"model": str(run / "hero.glb"), "preset": "stand collar", "advanced": ""}
     argv = ai.build_command(tool, ai.parse_inputs(raw, tool), out_dir=tmp_path / "out", blender="blender")
     a = addon_run.parser().parse_args(argv[argv.index("--") + 1:])
-    command, flags = addon_run.route_command(a, Path("python"), tmp_path / "run_out")
-    assert command[2].endswith("head_route.py") and command[3] == str(tmp_path / "front.png")
-    for side in ("back", "right", "left"):
-        assert command[command.index(f"--{side}") + 1] == str(tmp_path / f"{side}.png")
-    assert "--keep-collar" in flags and "--seed" in flags and "--body-dump" in command
+    assert addon_run.hero_run(a.model) == run
+    command, flags = addon_run.route_command(a, Path("python"), tmp_path / "out" / "run")
+    assert command[2].endswith("head_route.py") and command[3] == str(tmp_path / "out" / "run" / "picture.png")
+    assert command[command.index("--head-views") + 1] == "front" and "--keep-collar" in flags
