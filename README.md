@@ -1,4 +1,4 @@
-# Wilds hero head (AssetFurnace add-on)
+# Hero Head Join (AssetFurnace add-on)
 
 The hero head join made for The Wilds: AssetFurnace's hero route (the head is built again from a close crop of the
 picture and joined onto the body), with our own join on top:
@@ -25,14 +25,14 @@ liner 0, skull fit on, neck bridge on. Number fields are text boxes: leave one b
 
 From the command line, AssetFurnace wants every field, e.g.:
 
-    tools/lab addon run wilds-hero rejoin --input model=assetfurnace/output/hero/NAME/hero.glb --input "cut=at the neck" \
+    tools/lab addon run hero-head-join rejoin --input model=assetfurnace/output/hero/NAME/hero.glb --input "cut=at the neck" \
       --input liner= --input skull_fit=on --input neck_bridge=on --input neck_fit=off --input neck_fit_body= \
       --input neck_fit_depth= --input keep_collar=on --input without_cap=true --input without_close=false \
       --input without_patch=false --input without_liner=false --yes
 
 `tools/char.py face` doesn't go through AssetFurnace's add-on runner. It runs `wilds_route.py` itself, and the
 join regression set (`tools/af_joincheck.py`) imports `wilds_hero` itself. Both use this folder, the working copy.
-The studio uses the copy installed in AssetFurnace's `addons/wilds-hero`, pinned to a commit.
+The studio uses the copy installed in AssetFurnace's `addons/hero-head-join`, pinned to a commit.
 
 ## Files
 
@@ -50,8 +50,8 @@ The studio uses the copy installed in AssetFurnace's `addons/wilds-hero`, pinned
    `I2L_ROOT=<install> PYTHONPATH=SCRATCH <install>/.venv/bin/python -m pytest -q tests`.
    `tests/test_af_hero.py` runs AssetFurnace's own hero tests against our `graft`.
 2. `tools/lab joincheck run`: every kept character, same report and pictures.
-3. For the studio: commit, then reinstall the pinned copy (`tools/lab addon remove wilds-hero`, then
-   `tools/lab addon add --unlisted /home/matt/Documents/ai/animation/addons/wilds-hero@<commit>`).
+3. For the studio: commit, then reinstall the pinned copy (`tools/lab addon remove hero-head-join`, then
+   `tools/lab addon add --unlisted /home/matt/Documents/ai/animation/addons/hero-head-join@<commit>`).
 
 An AssetFurnace update can break us without a merge conflict, because we use its functions by name. Step 2 is the
 check that catches it.

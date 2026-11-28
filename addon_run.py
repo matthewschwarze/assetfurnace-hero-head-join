@@ -30,7 +30,7 @@ import ui_options
 
 HERO_SIZES = (25000, 25000)     # tools/char.py FACE_SIZES["hero"]: body and head triangles of a player character
 HEAD_STEPS = 12                 # tools/char.py: the head's build steps since 2026-11-11
-RECORD = "wilds-hero.json"      # beside the result: where its run folder is, and the flags it was joined with
+RECORD = "hero-head-join.json"      # beside the result: where its run folder is, and the flags it was joined with
 
 
 def python_of(root: Path) -> Path | None:
@@ -41,7 +41,7 @@ def python_of(root: Path) -> Path | None:
 
 
 def head_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="wilds-hero head", parents=[ui_options.parser()])
+    p = argparse.ArgumentParser(prog="hero-head-join head", parents=[ui_options.parser()])
     p.add_argument("--picture", type=Path, required=True)
     p.add_argument("--body", type=Path, required=True)
     p.add_argument("--back", default="")
@@ -53,7 +53,7 @@ def head_parser() -> argparse.ArgumentParser:
 
 
 def rejoin_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="wilds-hero rejoin", parents=[ui_options.parser()])
+    p = argparse.ArgumentParser(prog="hero-head-join rejoin", parents=[ui_options.parser()])
     p.add_argument("--model", type=Path, required=True)
     return p
 
@@ -129,7 +129,7 @@ def main(argv: list[str]) -> int:
     root = afroot.find_root()
     python = python_of(root) if root else None
     if python is None:
-        print("wilds-hero: AssetFurnace's own Python was not found (<install>/.venv); set I2L_ROOT", flush=True)
+        print("hero-head-join: AssetFurnace's own Python was not found (<install>/.venv); set I2L_ROOT", flush=True)
         return 1
     out.mkdir(parents=True, exist_ok=True)
     result = out / f"{out.name}.glb"
@@ -139,7 +139,7 @@ def main(argv: list[str]) -> int:
             a = head_parser().parse_args(rest)
             run = out / "run"
             command, join, seed = head_command(a, python, run)
-            print(f"wilds-hero: build seed {seed}; join {' '.join(join)}", flush=True)
+            print(f"hero-head-join: build seed {seed}; join {' '.join(join)}", flush=True)
             made = run / "hero.glb"
         elif tool == "rejoin":
             a = rejoin_parser().parse_args(rest)
@@ -147,16 +147,16 @@ def main(argv: list[str]) -> int:
             join = ui_options.join_flags(a)
             made = out / "rejoin.glb"
             command = [str(python), "-u", str(HERE / "rejoin.py"), str(run), str(made), str(out / "join.json"), *join]
-            print(f"wilds-hero: joining {run} again with {' '.join(join)}", flush=True)
+            print(f"hero-head-join: joining {run} again with {' '.join(join)}", flush=True)
         else:
-            print(f"wilds-hero: unknown tool {tool!r}", flush=True)
+            print(f"hero-head-join: unknown tool {tool!r}", flush=True)
             return 2
     except ValueError as error:
-        print(f"wilds-hero: {error}", flush=True)
+        print(f"hero-head-join: {error}", flush=True)
         return 2
     code = subprocess.run(command, cwd=str(HERE), env=env, check=False).returncode
     if code != 0 or not made.is_file():
-        print(f"wilds-hero: {tool} failed (exit {code}); see the log above" + (f" and {run / 'run.log'}"
+        print(f"hero-head-join: {tool} failed (exit {code}); see the log above" + (f" and {run / 'run.log'}"
               if tool == "head" else ""), flush=True)
         return code or 1
     shutil.copyfile(made, result)

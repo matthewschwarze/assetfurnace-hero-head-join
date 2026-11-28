@@ -2,7 +2,7 @@
 
 The add-on's modules import AssetFurnace's own `image_to_3dlab.hero` and `scripts/hero_route.py` and add the Wilds
 join on top, so they need the install first on `sys.path`. The install is, in this order: `I2L_ROOT`; the folder this
-add-on sits in when it is installed (`<install>/addons/wilds-hero`); the install whose venv runs this Python
+add-on sits in when it is installed (`<install>/addons/hero-head-join`); the install whose venv runs this Python
 (`<install>/.venv/bin/python`).
 """
 
@@ -36,7 +36,7 @@ def use_install(root: Path | None = None) -> Path:
     """Put the install's root, `viewer/` and `scripts/` ahead of anything else on the path; returns the root."""
     root = root or find_root()
     if root is None:
-        raise SystemExit("wilds-hero: no AssetFurnace install found; set I2L_ROOT to it")
+        raise SystemExit("hero-head-join: no AssetFurnace install found; set I2L_ROOT to it")
     for sub in (root / "scripts", root / "viewer", root, HERE):
         if str(sub) in sys.path:
             sys.path.remove(str(sub))

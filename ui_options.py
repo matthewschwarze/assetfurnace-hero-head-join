@@ -18,7 +18,7 @@ NECK_FITS = ("off", "on", "paint only")
 
 def parser() -> argparse.ArgumentParser:
     """The join's fields, as `addon.json` passes them (`--name value` pairs, value as typed)."""
-    p = argparse.ArgumentParser(prog="wilds-hero join", add_help=False)
+    p = argparse.ArgumentParser(prog="hero-head-join join", add_help=False)
     p.add_argument("--cut", default="at the neck", choices=tuple(CUTS))
     p.add_argument("--liner", default="")
     p.add_argument("--skull-fit", default="on", choices=ON_OFF)

@@ -93,10 +93,10 @@ def main(argv: list[str]) -> int:
     run = a.run.resolve()
     gone = missing(run)
     if gone:
-        print(f"wilds-hero: {run} is not a finished hero run (missing {', '.join(gone)})", flush=True)
+        print(f"hero-head-join: {run} is not a finished hero run (missing {', '.join(gone)})", flush=True)
         return 2
     report = rejoin(run, a.out, a.report, graft_kwargs(a))
-    print(f"wilds-hero: joined again, {a.out.name}; scale to the old head {report.get('scale_to_real_head')}", flush=True)
+    print(f"hero-head-join: joined again, {a.out.name}; scale to the old head {report.get('scale_to_real_head')}", flush=True)
     for note in report["notes"]:
         print(f"check: {note}", flush=True)
     return 0

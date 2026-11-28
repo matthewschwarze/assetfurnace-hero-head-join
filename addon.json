@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "id": "wilds-hero",
-  "name": "Wilds hero head",
+  "id": "hero-head-join",
+  "name": "Hero Head Join",
   "version": "0.1.0",
   "author": {
     "name": "Matt",
