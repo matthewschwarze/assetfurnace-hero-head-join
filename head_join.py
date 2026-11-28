@@ -1371,6 +1371,71 @@ def drop_low_pieces(mesh, top: float):
 COLLAR_STANDS = 0.1      # auto: keep the collar when it stands this share of the head's height above the cut
 
 
+TRIM_BAND = 0.08          # cloth rim: the new head's cloth-coloured paint this share of the head's height over the cut,
+TRIM_EDGE = 0.02          # in patches that reach down to within this share of the cut (its lower edge),
+TRIM_SKIN = (0.15, 0.35)  # judged against the skin between these shares of the head's height over the cut
+TRIM_FRONT = 60.0         # degrees either side of the front (+z) the trim leaves alone: under the chin shadowed skin
+                          # reads as cloth (pc_f01e: a hole in the throat), and the scraps stand at the back and sides
+TRIM_GREY = 0.2           # also cloth there: this much less saturated than the skin (a white or cream collar on pale
+                          # skin passes `cloth_paint`'s hue test; zz_afstock_bald 26% caught without it, 97% with)
+
+
+def saturation(paint: np.ndarray) -> np.ndarray:
+    """(max - min) / max of each colour: 0 grey or white, 1 a pure colour."""
+    top = paint.max(axis=-1)
+    return (top - paint.min(axis=-1)) / np.maximum(top, 1e-6)
+
+
+def drop_cloth_rim(mesh, cut: float, head_height: float):
+    """MESH (the new head, cut under the jaw) without its copy of the collar round its lower edge: a head built
+    from a close crop includes a band of the collar it saw, and paints the back of it from nothing (white, pink:
+    zz_afstock_bald, a vest's collar). Below the cut that band went with the cut; what stood above it showed as
+    scraps round the nape. Faces whose paint is cloth against the neck's skin (`cloth_paint`, or greyer than it:
+    `TRIM_GREY`), low on the head (`TRIM_BAND`), at the back and sides (`TRIM_FRONT`), in patches that reach its
+    lower edge (`TRIM_EDGE`, so eyes, brows and lips stay), at least `OWN_PATCH` triangles; then what that leaves
+    loose and low goes too. The neck bridge or fit closes what opens.
+    Returns (mesh, report)."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+
+    paint = vertex_paint(mesh)
+    if paint is None:
+        return mesh, {"skipped": "the head has no paint to tell cloth by"}
+    v, faces = mesh.vertices, mesh.faces
+    band = (v[:, 1] > cut + TRIM_SKIN[0] * head_height) & (v[:, 1] < cut + TRIM_SKIN[1] * head_height)
+    if band.sum() < MIN_SLICE_POINTS:
+        return mesh, {"skipped": "too little neck over the cut to take the skin's colour from"}
+    skin = np.median(paint[band][:, :3], axis=0)
+    report = {"dropped_faces": 0, "skin": np.round(skin * 255).astype(int).tolist()}
+    cloth = cloth_paint(paint[:, :3], skin) | (saturation(paint[:, :3]) < saturation(skin) - TRIM_GREY)
+    cloth &= v[:, 1] < cut + TRIM_BAND * head_height
+    axis = neck_centre(mesh, head_height)
+    cloth &= np.abs(np.degrees(np.arctan2(v[:, 0] - axis[0], v[:, 2] - axis[1]))) > TRIM_FRONT
+    spot = joined(mesh)
+    loose = np.zeros(int(spot.max()) + 1, bool)
+    np.logical_or.at(loose, spot, cloth)
+    picked = np.flatnonzero(loose[spot][faces].sum(axis=1) >= 2)
+    if not len(picked):
+        return mesh, report
+    count = int(spot.max()) + 1
+    pairs = spot[faces[picked]][:, [[0, 1], [1, 2], [2, 0]]].reshape(-1, 2)
+    graph = coo_matrix((np.ones(len(pairs)), (pairs[:, 0], pairs[:, 1])), shape=(count, count))
+    face_label = connected_components(graph, directed=False)[1][spot[faces[picked, 0]]]
+    low_edge = v[:, 1] < cut + TRIM_EDGE * head_height
+    drop = np.zeros(len(faces), bool)
+    for lab in np.unique(face_label):
+        mine = picked[face_label == lab]
+        if len(mine) >= OWN_PATCH and low_edge[faces[mine]].any():
+            drop[mine] = True
+    if not drop.any():
+        return mesh, report
+    trimmed = mesh.submesh([np.flatnonzero(~drop)], append=True)
+    before = len(trimmed.faces)
+    trimmed = drop_low_pieces(trimmed, cut + TRIM_BAND * head_height)
+    report.update(dropped_faces=int(drop.sum()), loose_faces=before - len(trimmed.faces))
+    return trimmed, report
+
+
 def collar_stands(report: dict) -> bool:
     """Whether a join REPORT shows the body's collar standing well above the cut under the jaw (a tenth of the head's
     height or more): then the new head's own copy of it shows as a second collar, and --keep-collar is the fix."""
@@ -1399,7 +1464,7 @@ def own_notes(own: dict | None) -> list[str]:
 
 def graft(full, head, full_box, head_box, crop, head_width, bone, shape, grow=None, liner=LINER_SHRINK,
           cut_at=None, skull_fit=False, neck_bridge=False, neck_fit=False, neck_fit_body=None,
-          neck_fit_depth=None, neck_fit_shape=True, keep_collar=False, keep_collar_without=()):
+          neck_fit_depth=None, neck_fit_shape=True, keep_collar=False, keep_collar_without=(), trim_cloth=False):
     """Swap FULL's head region for HEAD (both trimesh meshes; HEAD is moved in place).
 
     CUT_AT: "neck" finds the neck (`neck_height`) and swaps only above it; a height (model
@@ -1413,6 +1478,8 @@ def graft(full, head, full_box, head_box, crop, head_width, bone, shape, grow=No
     KEEP_COLLAR, same case: where the cut sits inside a stand collar, the body keeps all of its collar and
     the new head loses its copy of it (`own_collar`). KEEP_COLLAR_WITHOUT leaves parts of that out
     (`OWN_PARTS`), for the one model a part spoils.
+    TRIM_CLOTH, same case and no collar kept: the new head loses its own copy of the collar round its lower edge
+    (`drop_cloth_rim`), the scraps that showed round the nape.
 
     1. The real head: FULL's head bones. 2. HEAD placed by the crop box, then on the real
     head at the same centre and height. 3. Fine line-up, position only. 4. FULL loses the
@@ -1548,6 +1615,12 @@ def graft(full, head, full_box, head_box, crop, head_width, bone, shape, grow=No
         pushed = neck_back_gap(whole, full.vertices, cut, axis, ring,
                                NECK_BACK_SPAN * float(np.ptp(full.vertices[real, 1])))
         part.vertices = part.vertices - [0.0, 0.0, pushed]
+    trim = None
+    if trim_cloth:
+        if tight and copy is None:
+            part, trim = drop_cloth_rim(part, cut, float(np.ptp(full.vertices[real, 1])))
+        else:
+            trim = {"skipped": "only with the cut under the jaw and no collar kept", "expected": copy is not None}
     if copy is not None and "cap" not in keep_collar_without:
         part, own["cap_faces"] = cap_cut(body, part, (cut + low) / 2, middle, OWN_CAP * ring, (cut - low) / 3)
     bridge = fit = None
@@ -1578,6 +1651,7 @@ def graft(full, head, full_box, head_box, crop, head_width, bone, shape, grow=No
               "collar_over_cut": None if over is None else round(float(over), 4),
               "slid_back": round(pushed, 4), "neck_fit": fit, "neck_bridge": bridge,
               **({"own_collar": own} if keep_collar else {}),
+              **({"cloth_rim": trim} if trim_cloth else {}),
               "scale_to_real_head": round(float(place[0, 0]), 4),
               "line_up_cost": float(cost), "body_faces": int(len(body.faces)),
               "head_faces": int(len(part.faces))}

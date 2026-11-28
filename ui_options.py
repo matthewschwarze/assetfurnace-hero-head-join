@@ -30,6 +30,7 @@ ADVANCED = {
     "neck-fit-depth": ("number", "--neck-fit-depth", (0.0, 1.0)),
     "keep-collar": ("switch", "--keep-collar", None),
     "without": ("parts", "--keep-collar-without", None),
+    "trim-cloth": ("switch", "--trim-cloth", None),
     "neck-bridge": ("switch", "--neck-bridge", None),
     "skull-fit": ("switch", "--skull-fit", None),
     "liner": ("number", "--liner", (0.0, 1.0)),
@@ -43,7 +44,7 @@ ON, OFF = {"on", "yes", "true", "1", ""}, {"off", "no", "false", "0"}
 
 
 JOIN_ONLY = ("neck-fit", "neck-fit-paint-only", "neck-fit-body", "neck-fit-depth", "keep-collar", "without",
-             "neck-bridge", "skull-fit", "liner")   # what a re-join can change: the head and body are already built
+             "trim-cloth", "neck-bridge", "skull-fit", "liner")   # what a re-join can change: the head and body are already built
 
 
 def parse_advanced(text: str, allowed: tuple[str, ...] = tuple(ADVANCED)) -> list[tuple[str, str]]:

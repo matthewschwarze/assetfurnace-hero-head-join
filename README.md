@@ -48,6 +48,7 @@ A switch alone (`neck-fit`) means on, `neck-bridge=off` turns one off, and advan
 | `neck-fit`, `neck-fit-paint-only` | Fit the new neck to the body's shape, or only match its paint at the seam. |
 | `neck-fit-body=0..1`, `neck-fit-depth=0..1` | How much of the difference the body's neck takes; how far down it changes. |
 | `keep-collar`, `without=cap+close+patch+liner` | Keep the body's collar; leave out the parts of it that spoil one character. |
+| `trim-cloth` | No collar kept: drop the new head's own copy of the collar round its lower edge at the back and sides (white or pink scraps at the nape). Try it when they show; it can cost a fitted neck its hold (the plain bridge then shows). |
 | `neck-bridge=off`, `skull-fit=off`, `liner=0..1` | Turn the bridge or skull fit off; keep a shrunk copy of the old head behind the new one. |
 
 From the command line, AssetFurnace wants every field:

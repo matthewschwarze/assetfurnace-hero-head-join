@@ -119,6 +119,10 @@ def main() -> int:
                              "spoils: cap (the cap over the cut between the necks), close (narrower limits for a "
                              "collar close to the skin in colour), patch (skin-coloured paint on the collar kept "
                              "and repainted), liner (the old nape kept behind the collar)")
+    parser.add_argument("--trim-cloth", action="store_true",
+                        help="with --cut-at neck under the jaw (no collar kept): the new head loses the copy of the "
+                             "collar round its lower edge (cloth-coloured paint just over the cut, white or pink "
+                             "scraps at the nape); the neck bridge or fit closes what opens")
     parser.add_argument("--head-steps", type=int, default=None,
                         help="sampling steps for the head's own build (1 to 50; default: the engine's fast "
                              "setting). More steps follow the picture's face more closely and take longer")
@@ -310,7 +314,7 @@ def main() -> int:
                 skull_fit=args.skull_fit, neck_bridge=args.neck_bridge, neck_fit=args.neck_fit,
                 neck_fit_body=args.neck_fit_body, neck_fit_depth=args.neck_fit_depth,
                 neck_fit_shape=not args.neck_fit_paint_only,
-                keep_collar=keep_collar,
+                keep_collar=keep_collar, trim_cloth=args.trim_cloth,
                 keep_collar_without=tuple(part for part in args.keep_collar_without.split(",") if part),
                 cut_at=args.cut_at if args.cut_at in (None, "neck") else float(args.cut_at))
 
@@ -405,7 +409,7 @@ def main() -> int:
         "unsure": run.unsure,
         "parameters": {"body_faces": args.body_faces, "head_faces": args.head_faces, "seed": args.seed,
                        "head_views": ["front", *head_views], "auto_collar": args.auto_collar,
-                       "head_steps": args.head_steps, "neck_bridge": args.neck_bridge, "neck_fit": args.neck_fit, "neck_fit_body": args.neck_fit_body, "neck_fit_depth": args.neck_fit_depth, "neck_fit_paint_only": args.neck_fit_paint_only, "keep_collar": args.keep_collar, "keep_collar_without": args.keep_collar_without,
+                       "head_steps": args.head_steps, "neck_bridge": args.neck_bridge, "neck_fit": args.neck_fit, "neck_fit_body": args.neck_fit_body, "neck_fit_depth": args.neck_fit_depth, "neck_fit_paint_only": args.neck_fit_paint_only, "keep_collar": args.keep_collar, "keep_collar_without": args.keep_collar_without, "trim_cloth": args.trim_cloth,
                        "crop": list(crop), "head_bones": picked},
         "sub_runs": sub_run_paths,
     }

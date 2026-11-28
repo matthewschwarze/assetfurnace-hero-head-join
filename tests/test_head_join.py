@@ -580,3 +580,32 @@ def test_cap_cut_closes_the_gap_between_a_slim_neck_and_a_wide_one():
     # no wider than the reach, and nothing where neither neck is
     assert np.hypot(*hero.cap_cut(body, head, 0.0, np.zeros(2), 0.04, 0.002)[0].vertices[len(head.vertices):][:, [0, 2]].T).max() < 0.04
     assert hero.cap_cut(body, head, 0.5, np.zeros(2), 0.2, 0.002)[1] == 0
+
+
+def _rimmed_tube(rim):
+    """A skin-coloured tube 1 high whose back, low and high (either way up the texture is read), is painted RIM."""
+    tube = _tube(0.05, 0.0, 1.0, sections=60, rings=50)
+    image = Image.new("RGB", (64, 64), (200, 150, 120))
+    for x in range(19, 45):          # u 0.3..0.7: the back (u 0 is the front, +z)
+        for y in [*range(4), *range(60, 64)]:
+            image.putpixel((x, y), rim)
+    tube.visual.material.baseColorTexture = image
+    return tube
+
+
+def test_drop_cloth_rim_drops_a_pale_collar_copy_at_the_back_and_keeps_the_front():
+    tube = _rimmed_tube((228, 228, 213))      # zz_afstock_bald's cream collar: passes the hue test, not the grey one
+    trimmed, report = hero.drop_cloth_rim(tube, 0.0, 1.0)
+    assert report["dropped_faces"] > 0 and len(trimmed.faces) < len(tube.faces)
+    gone = np.setdiff1d(np.round(tube.triangles_center, 6).view([("", float)] * 3),
+                        np.round(trimmed.triangles_center, 6).view([("", float)] * 3))
+    centres = np.array(gone.tolist())
+    assert (centres[:, 1] < hero.TRIM_BAND).all()                 # only low on the neck
+    assert (centres[:, 2] < 0).all()                              # only at the back
+    assert np.isclose(trimmed.vertices[:, 1].max(), 1.0)          # the top is untouched
+
+
+def test_drop_cloth_rim_leaves_plain_skin_alone():
+    tube = _rimmed_tube((200, 150, 120))
+    trimmed, report = hero.drop_cloth_rim(tube, 0.0, 1.0)
+    assert report["dropped_faces"] == 0 and len(trimmed.faces) == len(tube.faces)
