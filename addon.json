@@ -2,13 +2,13 @@
   "schema": 1,
   "id": "hero-head-join",
   "name": "Hero Head Join",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": {
     "name": "Matt",
     "url": "https://github.com/matthewschwarze"
   },
   "licence": "Apache-2.0",
-  "summary": "A different head join for AssetFurnace's hero route: a straight neck cut, a neck bridge, a neck fit and a kept collar, every option a field, and a quick re-join to try them on a finished head.",
+  "summary": "Builds a character's head again from close crops of the same pictures as the body (front + back, or all four) and joins it on with a cleaner neck join. One tool; the usual choices up front, the rest in one advanced box.",
   "runs": "local",
   "needs": {
     "assetfurnace": ">=0.6.0",
@@ -36,135 +36,39 @@
     {
       "id": "head",
       "label": "Build a hero head",
-      "hint": "The whole hero route with this add-on's join (GPU, about 15-25 min): the head is built again from a close crop of the picture and joined onto the body. The defaults are the settings that worked best in testing.",
+      "hint": "Pick the body's raw 3D build (made from front + back, or four pictures). The head is built again from the same pictures, cropped close, and joined on. GPU, about 15-25 min.",
       "inputs": [
-        {
-          "id": "picture",
-          "type": "picture",
-          "label": "Front picture (the concept the body was built from)"
-        },
         {
           "id": "body",
           "type": "model",
-          "label": "The body: the raw Pixal3D build of that picture (with its .svviews beside it)"
+          "label": "Body: the raw 3D build (front + back, or four pictures)"
         },
         {
-          "id": "back",
-          "type": "text",
-          "label": "Back picture (file path; blank = none)",
-          "optional": true
-        },
-        {
-          "id": "body_faces",
-          "type": "text",
-          "label": "Body triangles (blank = 25000, a player character)",
-          "optional": true
-        },
-        {
-          "id": "head_faces",
-          "type": "text",
-          "label": "Head triangles (blank = 25000)",
-          "optional": true
-        },
-        {
-          "id": "head_steps",
-          "type": "text",
-          "label": "Head build steps (1 to 50; blank = 12)",
-          "optional": true
-        },
-        {
-          "id": "seed",
-          "type": "text",
-          "label": "Build seed (blank = a fresh random one, printed in the log)",
-          "optional": true
-        },
-        {
-          "id": "cut",
+          "id": "preset",
           "type": "choice",
-          "label": "Where the new head starts",
+          "label": "Neck and collar",
           "choices": [
-            "at the neck",
-            "whole head"
+            "auto",
+            "bare or open neck",
+            "stand collar",
+            "plain"
           ]
         },
         {
-          "id": "liner",
+          "id": "quality",
+          "type": "choice",
+          "label": "Head quality",
+          "choices": [
+            "standard",
+            "high",
+            "fast"
+          ]
+        },
+        {
+          "id": "advanced",
           "type": "text",
-          "label": "Old head kept under the new one, shrunk by (0 to 1; blank = 0, none)",
-          "optional": true
-        },
-        {
-          "id": "skull_fit",
-          "type": "choice",
-          "label": "Skull fit (scale the new head to the old skull)",
-          "choices": [
-            "on",
-            "off"
-          ]
-        },
-        {
-          "id": "neck_bridge",
-          "type": "choice",
-          "label": "Neck bridge (cut both necks straight, close the gap with skin)",
-          "choices": [
-            "on",
-            "off"
-          ]
-        },
-        {
-          "id": "neck_fit",
-          "type": "choice",
-          "label": "Neck fit (give the new neck the body's shape where they meet)",
-          "choices": [
-            "off",
-            "on",
-            "paint only"
-          ]
-        },
-        {
-          "id": "neck_fit_body",
-          "type": "text",
-          "label": "Neck fit: share the body's neck moves (0 to 1; blank = default)",
-          "optional": true
-        },
-        {
-          "id": "neck_fit_depth",
-          "type": "text",
-          "label": "Neck fit: how far down the body's neck changes, share of head height (blank = default)",
-          "optional": true
-        },
-        {
-          "id": "keep_collar",
-          "type": "choice",
-          "label": "Keep collar (a stand collar stays the body's; the new head loses its copy)",
-          "choices": [
-            "off",
-            "on"
-          ]
-        },
-        {
-          "id": "without_cap",
-          "type": "toggle",
-          "label": "Keep collar: leave out the cap over the cut",
-          "optional": true
-        },
-        {
-          "id": "without_close",
-          "type": "toggle",
-          "label": "Keep collar: leave out the narrower limits for a collar close to skin colour",
-          "optional": true
-        },
-        {
-          "id": "without_patch",
-          "type": "toggle",
-          "label": "Keep collar: leave out the repaint of skin-coloured collar points",
-          "optional": true
-        },
-        {
-          "id": "without_liner",
-          "type": "toggle",
-          "label": "Keep collar: leave out the old nape behind the collar",
-          "optional": true
+          "optional": true,
+          "label": "Advanced (optional), e.g. neck-fit-depth=0.2, without=cap+patch, seed=7 (see the README)"
         }
       ],
       "run": [
@@ -176,185 +80,15 @@
         "--python",
         "addon_run.py",
         "--",
-        "head",
         "{out}",
-        "--picture",
-        "{picture}",
         "--body",
         "{body}",
-        "--back",
-        "{back}",
-        "--body-faces",
-        "{body_faces}",
-        "--head-faces",
-        "{head_faces}",
-        "--head-steps",
-        "{head_steps}",
-        "--seed",
-        "{seed}",
-        "--cut",
-        "{cut}",
-        "--liner",
-        "{liner}",
-        "--skull-fit",
-        "{skull_fit}",
-        "--neck-bridge",
-        "{neck_bridge}",
-        "--neck-fit",
-        "{neck_fit}",
-        "--neck-fit-body",
-        "{neck_fit_body}",
-        "--neck-fit-depth",
-        "{neck_fit_depth}",
-        "--keep-collar",
-        "{keep_collar}",
-        "--without-cap",
-        "{without_cap}",
-        "--without-close",
-        "{without_close}",
-        "--without-patch",
-        "{without_patch}",
-        "--without-liner",
-        "{without_liner}"
-      ],
-      "makes": "glb"
-    },
-    {
-      "id": "rejoin",
-      "label": "Try join options (quick)",
-      "hint": "Redo only the join of a finished hero with other options (CPU, about 30 s): two parts with their own paint, to look at, not to ship. The log says what to try next.",
-      "inputs": [
-        {
-          "id": "model",
-          "type": "model",
-          "label": "A finished hero: a run's hero.glb (output/hero/NAME/hero.glb) or a Build result"
-        },
-        {
-          "id": "cut",
-          "type": "choice",
-          "label": "Where the new head starts",
-          "choices": [
-            "at the neck",
-            "whole head"
-          ]
-        },
-        {
-          "id": "liner",
-          "type": "text",
-          "label": "Old head kept under the new one, shrunk by (0 to 1; blank = 0, none)",
-          "optional": true
-        },
-        {
-          "id": "skull_fit",
-          "type": "choice",
-          "label": "Skull fit (scale the new head to the old skull)",
-          "choices": [
-            "on",
-            "off"
-          ]
-        },
-        {
-          "id": "neck_bridge",
-          "type": "choice",
-          "label": "Neck bridge (cut both necks straight, close the gap with skin)",
-          "choices": [
-            "on",
-            "off"
-          ]
-        },
-        {
-          "id": "neck_fit",
-          "type": "choice",
-          "label": "Neck fit (give the new neck the body's shape where they meet)",
-          "choices": [
-            "off",
-            "on",
-            "paint only"
-          ]
-        },
-        {
-          "id": "neck_fit_body",
-          "type": "text",
-          "label": "Neck fit: share the body's neck moves (0 to 1; blank = default)",
-          "optional": true
-        },
-        {
-          "id": "neck_fit_depth",
-          "type": "text",
-          "label": "Neck fit: how far down the body's neck changes, share of head height (blank = default)",
-          "optional": true
-        },
-        {
-          "id": "keep_collar",
-          "type": "choice",
-          "label": "Keep collar (a stand collar stays the body's; the new head loses its copy)",
-          "choices": [
-            "off",
-            "on"
-          ]
-        },
-        {
-          "id": "without_cap",
-          "type": "toggle",
-          "label": "Keep collar: leave out the cap over the cut",
-          "optional": true
-        },
-        {
-          "id": "without_close",
-          "type": "toggle",
-          "label": "Keep collar: leave out the narrower limits for a collar close to skin colour",
-          "optional": true
-        },
-        {
-          "id": "without_patch",
-          "type": "toggle",
-          "label": "Keep collar: leave out the repaint of skin-coloured collar points",
-          "optional": true
-        },
-        {
-          "id": "without_liner",
-          "type": "toggle",
-          "label": "Keep collar: leave out the old nape behind the collar",
-          "optional": true
-        }
-      ],
-      "run": [
-        "{blender}",
-        "--background",
-        "--factory-startup",
-        "--python-exit-code",
-        "1",
-        "--python",
-        "addon_run.py",
-        "--",
-        "rejoin",
-        "{out}",
-        "--model",
-        "{model}",
-        "--cut",
-        "{cut}",
-        "--liner",
-        "{liner}",
-        "--skull-fit",
-        "{skull_fit}",
-        "--neck-bridge",
-        "{neck_bridge}",
-        "--neck-fit",
-        "{neck_fit}",
-        "--neck-fit-body",
-        "{neck_fit_body}",
-        "--neck-fit-depth",
-        "{neck_fit_depth}",
-        "--keep-collar",
-        "{keep_collar}",
-        "--without-cap",
-        "{without_cap}",
-        "--without-close",
-        "{without_close}",
-        "--without-patch",
-        "{without_patch}",
-        "--without-liner",
-        "{without_liner}"
+        "--preset",
+        "{preset}",
+        "--quality",
+        "{quality}",
+        "--advanced",
+        "{advanced}"
       ],
       "makes": "glb"
     }

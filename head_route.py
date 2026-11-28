@@ -48,17 +48,34 @@ from hero_route import (
 )
 
 
-def head_command(picture: Path, out: Path, seed: int, steps: int | None = None) -> list:
+def head_command(picture: Path, out: Path, seed: int, steps: int | None = None,
+                 views: dict[str, Path] | None = None) -> list:
     """The command that builds the head on its own from its crop. STEPS None leaves the engine's default
     (its fast setting); the face is the point of a hero, and more steps bring it closer to the picture
-    for a few minutes more."""
-    return [PYTHON, "-u", GENERATE, picture, out, "--seed", str(seed), *(["--steps", str(steps)] if steps else [])]
+    for a few minutes more. VIEWS are the other crops ("back", and "right" with "left"): the head is then
+    built from them too, as the body was. From four, Pixel Match stays on (a four-view build turns it off by
+    default, and the face came out grey) and the sides paint only what a drawn side can't get wrong."""
+    views = views or {}
+    extra = [arg for side in ("back", "right", "left") if side in views for arg in (f"--{side}", views[side])]
+    if "right" in views:
+        extra += ["--pixel-match", "--sides-paint", "safe"]
+    return [PYTHON, "-u", GENERATE, picture, out, "--seed", str(seed),
+            *(["--steps", str(steps)] if steps else []), *extra]
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("picture", type=Path)
     parser.add_argument("--back", type=Path, default=None, help="a back view of the same picture")
+    parser.add_argument("--right", type=Path, default=None,
+                        help="the subject's right side, with --left and --back (a four-view body)")
+    parser.add_argument("--left", type=Path, default=None, help="the subject's left side, with --right")
+    parser.add_argument("--head-views", choices=("all", "front"), default="all",
+                        help="all (default): the head is built from the same pictures as the body (front + back, "
+                             "or four), cropped alike; front: from the front crop alone, as AssetFurnace's route")
+    parser.add_argument("--auto-collar", action="store_true",
+                        help="join again with --keep-collar when the body's collar stands well above the cut "
+                             "(a tenth of the head's height or more)")
     parser.add_argument("--out", type=Path, default=None, help="run folder (default output/hero/<picture>)")
     parser.add_argument("--body-faces", type=int, default=BODY_FACES)
     parser.add_argument("--head-faces", type=int, default=HEAD_FACES)
@@ -161,6 +178,17 @@ def main() -> int:
         back = out / "back.png"
         if not back.exists():
             shutil.copy(args.back, back)
+    if (args.right is None) != (args.left is None) or (args.right is not None and args.back is None):
+        print("[hero] side pictures come as a pair, --right and --left, and with --back", file=sys.stderr)
+        return 2
+    others = {"back": back} if back else {}
+    for side in ("right", "left"):
+        if getattr(args, side):
+            others[side] = out / f"{side}.png"
+            if not others[side].exists():
+                shutil.copy(getattr(args, side), others[side])
+    if args.head_views == "front":
+        others = {}
     cutout = out / "picture_cutout.png"
     if run.step("cut-out", cutout):
         image, used = matte.cut_out(Image.open(picture).convert("RGB"))
@@ -218,12 +246,32 @@ def main() -> int:
     if run.step("crop cut-out", crop_cutout):
         matte.cut_out(Image.open(crop_up).convert("RGB"))[0].save(crop_cutout)
     head_picture, head_cutout, head_crop = crop_up, crop_cutout, crop
+    head_views = {}
+    if others and not (out / "head_raw.glb").exists():   # a head already built (a re-join) needs no more crops
+        import head_views as hv
+
+        boxes, sizes = {"front": full_box}, {}
+        for side, path in others.items():
+            side_cut = out / f"{side}_cutout.png"
+            if run.step(f"cut-out ({side})", side_cut):
+                matte.cut_out(Image.open(path).convert("RGB"))[0].save(side_cut)
+            side_pic = hero.load_picture(side_cut)
+            boxes[side], sizes[side] = hero.picture_box(side_pic), (side_pic.width, side_pic.height)
+        crops = hv.view_crops(body_mesh.vertices, np.isin(bone, picked), boxes, sizes, crop)
+        for side, path in others.items():
+            side_up = out / f"head_crop_{side}.png"
+            if run.step(f"crop + Real-ESRGAN ({side})", side_up):
+                side_raw = out / f"head_crop_{side}_raw.png"
+                Image.open(path).convert("RGB").crop(crops[side]).save(side_raw)
+                run.run([PYTHON, UPSCALE, side_raw, side_up, "--size", "1024"])
+            head_views[side] = side_up
+        run.say(f"head from {1 + len(head_views)} pictures, crops {crops}")
 
     # 4. head
     stage(run, "head", "Building the head on its own (the long step)")
     head_raw = out / "head_raw.glb"
     if run.step("head: Pixal3D on the crop", head_raw):
-        run.run(head_command(head_picture, head_raw, args.seed, args.head_steps))
+        run.run(head_command(head_picture, head_raw, args.seed, args.head_steps, head_views))
     head = out / "head.glb"
     finish_head(run, head_raw, head_picture, out / "head_clean.glb", head, args.head_faces)
 
@@ -249,15 +297,22 @@ def main() -> int:
     if run.step("graft", grafted):
         head_mesh = trimesh.load(head_baked, force="mesh", process=False)
         crop_pic = hero.load_picture(head_cutout)
-        part_body, part_head, report = hero.graft(
-            body_mesh, head_mesh, full_box, hero.picture_box(crop_pic), head_crop, crop_pic.width,
-            bone, (cut.height, cut.width), liner=hero.LINER_SHRINK if args.liner is None else args.liner,
-            skull_fit=args.skull_fit, neck_bridge=args.neck_bridge, neck_fit=args.neck_fit,
-            neck_fit_body=args.neck_fit_body, neck_fit_depth=args.neck_fit_depth,
-            neck_fit_shape=not args.neck_fit_paint_only,
-            keep_collar=args.keep_collar,
-            keep_collar_without=tuple(part for part in args.keep_collar_without.split(",") if part),
-            cut_at=args.cut_at if args.cut_at in (None, "neck") else float(args.cut_at))
+        def join(keep_collar: bool):
+            return hero.graft(
+                body_mesh, head_mesh, full_box, hero.picture_box(crop_pic), head_crop, crop_pic.width,
+                bone, (cut.height, cut.width), liner=hero.LINER_SHRINK if args.liner is None else args.liner,
+                skull_fit=args.skull_fit, neck_bridge=args.neck_bridge, neck_fit=args.neck_fit,
+                neck_fit_body=args.neck_fit_body, neck_fit_depth=args.neck_fit_depth,
+                neck_fit_shape=not args.neck_fit_paint_only,
+                keep_collar=keep_collar,
+                keep_collar_without=tuple(part for part in args.keep_collar_without.split(",") if part),
+                cut_at=args.cut_at if args.cut_at in (None, "neck") else float(args.cut_at))
+
+        part_body, part_head, report = join(args.keep_collar)
+        if args.auto_collar and not args.keep_collar and hero.collar_stands(report):
+            run.say("auto: the body's collar stands above the cut, joined again keeping it")
+            part_body, part_head, report = join(True)
+            report["auto_collar"] = True
         run.say(f"graft {report}")
         for note in (hero.fit_notes(report.get("neck_fit")) + hero.bridge_notes(report.get("neck_bridge"))
                      + hero.own_notes(report.get("own_collar"))):
@@ -343,6 +398,7 @@ def main() -> int:
         "components": [c for s in sub_runs for c in s.get("components", [])] + LICENCES,
         "unsure": run.unsure,
         "parameters": {"body_faces": args.body_faces, "head_faces": args.head_faces, "seed": args.seed,
+                       "head_views": ["front", *head_views], "auto_collar": args.auto_collar,
                        "head_steps": args.head_steps, "neck_bridge": args.neck_bridge, "neck_fit": args.neck_fit, "neck_fit_body": args.neck_fit_body, "neck_fit_depth": args.neck_fit_depth, "neck_fit_paint_only": args.neck_fit_paint_only, "keep_collar": args.keep_collar, "keep_collar_without": args.keep_collar_without,
                        "crop": list(crop), "head_bones": picked},
         "sub_runs": sub_run_paths,

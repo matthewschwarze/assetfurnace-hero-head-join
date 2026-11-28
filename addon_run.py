@@ -1,14 +1,11 @@
-"""What AssetFurnace runs for this add-on's two tools (inside Blender, the only interpreter an add-on is handed).
+"""What AssetFurnace runs for this add-on (inside Blender, the only interpreter an add-on is handed).
 
-    blender -b --python addon_run.py -- head   OUT --picture P --body RAW.glb [fields...]
-    blender -b --python addon_run.py -- rejoin OUT --model HERO.glb [fields...]
+    blender -b --python addon_run.py -- OUT --body RAW.glb --preset auto --quality standard [--advanced "..."]
 
-`head` runs the whole hero route with this add-on's join (`head_route.py`, GPU, about 15-25 min): the head is built
-again from a close crop of the picture and joined onto the body. `rejoin` redoes only the join of a finished run
-with other options (`rejoin.py`, CPU, about 30 s): the quick way to try options. Both run under AssetFurnace's own
-Python (`<install>/.venv`) and leave `{run-stem}.glb` in OUT, where AssetFurnace looks for it.
-
-The join's fields are in `ui_options.py`. Uses only the standard library: Blender's Python has nothing else.
+It reads the pictures the body was built from out of the body's own record (front + back, or all four), runs
+`head_route.py` under AssetFurnace's Python (GPU, about 15-25 min) and leaves `{run-stem}.glb` in OUT, where
+AssetFurnace looks for it. The head is built from the same pictures as the body, cropped alike, and joined with
+this add-on's join. Uses only the standard library: Blender's Python has nothing else.
 """
 
 from __future__ import annotations
@@ -28,9 +25,7 @@ sys.path.insert(0, str(HERE))
 import afroot
 import ui_options
 
-HERO_SIZES = (25000, 25000)     # body and head triangles: what worked for player characters in testing
-HEAD_STEPS = 12                 # the head's build steps: closer to the picture than the route's fast default
-RECORD = "hero-head-join.json"      # beside the result: where its run folder is, and the flags it was joined with
+RECORD = "hero-head-join.json"      # beside the result: its run folder and the flags it was built with
 
 
 def python_of(root: Path) -> Path | None:
@@ -40,39 +35,48 @@ def python_of(root: Path) -> Path | None:
     return None
 
 
-def head_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="hero-head-join head", parents=[ui_options.parser()])
-    p.add_argument("--picture", type=Path, required=True)
+def parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="hero-head-join")
+    p.add_argument("out", type=Path)
     p.add_argument("--body", type=Path, required=True)
-    p.add_argument("--back", default="")
-    p.add_argument("--body-faces", default="")
-    p.add_argument("--head-faces", default="")
-    p.add_argument("--head-steps", default="")
-    p.add_argument("--seed", default="")
+    p.add_argument("--preset", default="auto")
+    p.add_argument("--quality", default="standard")
+    p.add_argument("--advanced", default="")
     return p
 
 
-def rejoin_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="hero-head-join rejoin", parents=[ui_options.parser()])
-    p.add_argument("--model", type=Path, required=True)
-    return p
-
-
-def whole(text: str, name: str, low: int, high: int, default: int) -> int:
-    value = ui_options.number(text, name, low, high)
-    if value is None:
-        return default
-    if float(value) != int(float(value)):
-        raise ValueError(f"{name}: {text} is not a whole number")
-    return int(float(value))
+def body_pictures(body: Path) -> dict[str, Path]:
+    """The pictures BODY was built from, by side, from its record: front, and back, right, left when it has them."""
+    for record_path in (body.with_suffix(".provenance.json"), body.with_suffix(".json")):
+        if record_path.is_file():
+            break
+    else:
+        raise ValueError(f"{body.name} has no record beside it ({body.stem}.provenance.json): pick the raw 3D "
+                         "build AssetFurnace made from the pictures")
+    record = json.loads(record_path.read_text(encoding="utf-8"))
+    keys = {"front": "input", "back": "back_input", "right": "right_input", "left": "left_input"}
+    pictures = {}
+    for side, key in keys.items():
+        entry = record.get(key)
+        if isinstance(entry, dict) and entry.get("path"):
+            path = Path(entry["path"])
+            if not path.is_file():
+                raise ValueError(f"the {side} picture this body was built from is gone: {path}")
+            pictures[side] = path
+    if "front" not in pictures:
+        raise ValueError(f"{record_path.name} names no front picture: pick a raw 3D build made from pictures")
+    if "back" not in pictures:
+        raise ValueError(f"{body.name} was built from the front picture alone: build it from front + back (or four "
+                         "pictures) first, so the head can be built from them too")
+    return pictures
 
 
 def body_files(body: Path) -> list[str]:
-    """The route's flags for an existing Pixal3D build BODY: its cameras, its dump and its run record beside it."""
+    """The route's flags for the body build: the model, its cameras, its clean-up dump and its record."""
     views, dump = body.with_suffix(".svviews"), body.with_suffix(".post.bin")
     if not (views / "transforms.json").is_file():
-        raise ValueError(f"{body.name} has no {views.name} beside it: pick the raw Pixal3D build of the picture "
-                         "(not a Finished or rigged copy)")
+        raise ValueError(f"{body.name} has no {views.name} beside it: pick the raw 3D build (not a Finished or "
+                         "rigged copy)")
     flags = ["--body", str(body), "--body-views", str(views)]
     if dump.is_file():
         flags += ["--body-dump", str(dump)]
@@ -83,78 +87,42 @@ def body_files(body: Path) -> list[str]:
     return flags
 
 
-def head_command(a: argparse.Namespace, python: Path, run: Path) -> tuple[list[str], list[str], int]:
-    """(command, join flags, seed) for the whole route."""
-    join = ui_options.join_flags(a)
-    seed = whole(a.seed, "seed", 0, 2**31 - 1, random.randrange(1, 2**31 - 1))   # a fresh seed for every build
-    command = [str(python), "-u", str(HERE / "head_route.py"), str(a.picture), "--out", str(run), *body_files(a.body),
-               "--body-faces", str(whole(a.body_faces, "body triangles", 1000, 200000, HERO_SIZES[0])),
-               "--head-faces", str(whole(a.head_faces, "head triangles", 1000, 200000, HERO_SIZES[1])),
-               "--head-steps", str(whole(a.head_steps, "head steps", 1, 50, HEAD_STEPS)), "--seed", str(seed)]
-    if a.back.strip():
-        back = Path(a.back.strip()).expanduser()
-        if not back.is_file():
-            raise ValueError(f"back picture: {back} is not a file")
-        command += ["--back", str(back)]
-    return command + join, join, seed
-
-
-def run_of(model: Path) -> Path:
-    """The hero run folder MODEL came from: its own folder (a route's `hero.glb`), or the one this add-on noted
-    beside a result of its `head` tool."""
-    if (model.parent / "graft.json").is_file():
-        return model.parent
-    note = model.with_name(f"{model.stem}.{RECORD}")
-    if note.is_file():
-        return Path(json.loads(note.read_text())["run"])
-    raise ValueError(f"{model.name} is not from a hero run: pick a run's hero.glb (e.g. output/hero/NAME/hero.glb) "
-                     "or a result of this add-on's Build tool")
-
-
-def keep_line(join: list[str]) -> str:
-    """How to keep JOIN: the same fields in the Build tool, or these flags for head_route.py."""
-    return f"to keep these options, build with the same fields, or pass head_route.py: {' '.join(join)}"
+def route_command(a: argparse.Namespace, python: Path, run: Path) -> tuple[list[str], list[str]]:
+    """(command, the preset's and advanced flags) for the whole route."""
+    flags = ui_options.route_flags(a.preset, a.quality, a.advanced)
+    if "--seed" not in flags:
+        flags += ["--seed", str(random.randrange(1, 2**31 - 1))]        # a fresh seed for every build
+    pictures = body_pictures(a.body)
+    sides = [arg for side in ("back", "right", "left") if side in pictures for arg in (f"--{side}", str(pictures[side]))]
+    command = [str(python), "-u", str(HERE / "head_route.py"), str(pictures["front"]), "--out", str(run),
+               *body_files(a.body), *sides, *flags]
+    return command, flags
 
 
 def main(argv: list[str]) -> int:
-    tool, out, rest = argv[0], Path(argv[1]), argv[2:]
+    a = parser().parse_args(argv)
     root = afroot.find_root()
     python = python_of(root) if root else None
     if python is None:
         print("hero-head-join: AssetFurnace's own Python was not found (<install>/.venv); set I2L_ROOT", flush=True)
         return 1
+    out = a.out
     out.mkdir(parents=True, exist_ok=True)
-    result = out / f"{out.name}.glb"
-    env = {**os.environ, "I2L_ROOT": str(root), "I3D_NO_USAGE": "1"}
+    run = out / "run"
     try:
-        if tool == "head":
-            a = head_parser().parse_args(rest)
-            run = out / "run"
-            command, join, seed = head_command(a, python, run)
-            print(f"hero-head-join: build seed {seed}; join {' '.join(join)}", flush=True)
-            made = run / "hero.glb"
-        elif tool == "rejoin":
-            a = rejoin_parser().parse_args(rest)
-            run = run_of(a.model.resolve())
-            join = ui_options.join_flags(a)
-            made = out / "rejoin.glb"
-            command = [str(python), "-u", str(HERE / "rejoin.py"), str(run), str(made), str(out / "join.json"), *join]
-            print(f"hero-head-join: joining {run} again with {' '.join(join)}", flush=True)
-        else:
-            print(f"hero-head-join: unknown tool {tool!r}", flush=True)
-            return 2
+        command, flags = route_command(a, python, run)
     except ValueError as error:
         print(f"hero-head-join: {error}", flush=True)
         return 2
+    print(f"hero-head-join: {' '.join(flags)}", flush=True)
+    env = {**os.environ, "I2L_ROOT": str(root), "I3D_NO_USAGE": "1"}
     code = subprocess.run(command, cwd=str(HERE), env=env, check=False).returncode
+    made = run / "hero.glb"
     if code != 0 or not made.is_file():
-        print(f"hero-head-join: {tool} failed (exit {code}); see the log above" + (f" and {run / 'run.log'}"
-              if tool == "head" else ""), flush=True)
+        print(f"hero-head-join: the build failed (exit {code}); see the log above and {run / 'run.log'}", flush=True)
         return code or 1
-    shutil.copyfile(made, result)
-    (out / f"{out.name}.{RECORD}").write_text(json.dumps({"tool": tool, "run": str(run), "join": join}, indent=1))
-    if tool == "rejoin":
-        print(keep_line(join), flush=True)
+    shutil.copyfile(made, out / f"{out.name}.glb")
+    (out / f"{out.name}.{RECORD}").write_text(json.dumps({"run": str(run), "flags": flags}, indent=1))
     return 0
 
 

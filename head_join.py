@@ -1368,6 +1368,16 @@ def drop_low_pieces(mesh, top: float):
     return mesh.submesh([np.flatnonzero(~gone[label])], append=True)
 
 
+COLLAR_STANDS = 0.1      # auto: keep the collar when it stands this share of the head's height above the cut
+
+
+def collar_stands(report: dict) -> bool:
+    """Whether a join REPORT shows the body's collar standing well above the cut under the jaw (a tenth of the head's
+    height or more): then the new head's own copy of it shows as a second collar, and --keep-collar is the fix."""
+    over, height = report.get("collar_over_cut"), report.get("head_height")
+    return bool(over and height and over >= COLLAR_STANDS * height)
+
+
 def own_notes(own: dict | None) -> list[str]:
     """What a person should glance at after the collar split."""
     if not own or own.get("expected"):

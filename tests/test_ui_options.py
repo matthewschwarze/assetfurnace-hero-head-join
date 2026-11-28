@@ -1,4 +1,5 @@
-"""The studio's fields as the route's flags, and the two tools' commands as AssetFurnace builds them."""
+"""The tool's three fields as the route's flags, the pictures read from the body build, and the command AssetFurnace
+builds from the manifest."""
 from __future__ import annotations
 
 import json
@@ -8,83 +9,90 @@ import pytest
 from image_to_3dlab import addons as ai
 
 import addon_run
-import head_route
-import rejoin
 import ui_options
 
 HERE = Path(__file__).resolve().parents[1]
 
 
-def fields(**given):
-    return ui_options.parser().parse_args([f"--{k.replace('_', '-')}={v}" for k, v in given.items()])
+def test_auto_is_the_tested_join_with_the_collar_rule():
+    flags = ui_options.route_flags("auto", "standard")
+    assert flags[:4] == ["--cut-at", "neck", "--liner", "0"]
+    assert {"--skull-fit", "--neck-bridge", "--auto-collar"} <= set(flags)
+    assert flags[flags.index("--head-faces") + 1] == "25000" and flags[flags.index("--head-steps") + 1] == "12"
 
 
-def test_the_defaults_are_the_tested_ones():
-    assert ui_options.join_flags(fields()) == ["--cut-at", "neck", "--liner", "0", "--skull-fit", "--neck-bridge"]
+def test_presets_and_quality():
+    assert "--keep-collar" in ui_options.route_flags("stand collar", "standard")
+    assert "--neck-fit" in ui_options.route_flags("bare or open neck", "standard")
+    plain = ui_options.route_flags("plain", "high")
+    assert "--auto-collar" not in plain and plain[plain.index("--head-steps") + 1] == "20"
 
 
-def test_neck_fit_and_keep_collar_with_parts_left_out():
-    flags = ui_options.join_flags(fields(neck_fit="paint only", neck_fit_depth="0.2", keep_collar="on",
-                                         without_cap="true", without_liner="true", without_patch="false"))
-    assert flags[-7:] == ["--neck-fit", "--neck-fit-paint-only", "--neck-fit-depth", "0.2", "--keep-collar",
-                          "--keep-collar-without", "cap,liner"]
+def test_advanced_options_win_over_the_preset():
+    flags = ui_options.route_flags("stand collar", "standard",
+                                   "neck-bridge=off, without=cap+patch, neck_fit_depth=0.2, seed=7, head-views=front")
+    assert "--neck-bridge" not in flags and "--keep-collar" in flags
+    assert flags[flags.index("--keep-collar-without") + 1] == "cap,patch"
+    assert flags[flags.index("--neck-fit-depth") + 1] == "0.2" and flags[flags.index("--seed") + 1] == "7"
+    assert flags[flags.index("--head-views") + 1] == "front"
+    assert "--neck-fit" in ui_options.route_flags("plain", "standard", "neck-fit")   # a bare name means on
 
 
-def test_blank_numbers_are_defaults_and_bad_ones_are_refused():
-    assert "--neck-fit-body" not in ui_options.join_flags(fields(neck_fit="on", neck_fit_body=" "))
-    with pytest.raises(ValueError, match="not a number"):
-        ui_options.join_flags(fields(liner="lots"))
-    with pytest.raises(ValueError, match="outside"):
-        ui_options.join_flags(fields(neck_fit="on", neck_fit_body="2"))
-    with pytest.raises(ValueError, match="only apply with Keep collar"):
-        ui_options.join_flags(fields(without_cap="true"))
+@pytest.mark.parametrize(("text", "message"), [
+    ("colour=red", "unknown option"),
+    ("neck-fit-depth=deep", "needs a number"),
+    ("liner=2", "from 0 to 1"),
+    ("seed=1.5", "whole number"),
+    ("head-views=side", "one of all, front"),
+    ("without=hat", "without takes"),
+])
+def test_a_bad_advanced_option_is_refused_with_a_readable_message(text, message):
+    with pytest.raises(ValueError, match=message):
+        ui_options.route_flags("auto", "standard", text)
 
 
-def test_every_join_flag_is_one_the_route_and_the_rejoin_take():
-    flags = ui_options.join_flags(fields(neck_fit="paint only", neck_fit_body="0.5", neck_fit_depth="0.2",
-                                         keep_collar="on", without_close="true", liner="0.1"))
-    rejoin.join_parser().parse_args(["run", "out.glb", "report.json", *flags])
-    source = (HERE / "head_route.py").read_text()
-    for flag in (f for f in flags if f.startswith("--")):
-        assert f'"{flag}"' in source, flag
-    assert head_route.head_command  # the route module imports against the install
+def test_without_needs_a_kept_collar():
+    with pytest.raises(ValueError, match="only applies with keep-collar"):
+        ui_options.route_flags("plain", "standard", "without=cap")
+    assert "--keep-collar-without" in ui_options.route_flags("auto", "standard", "without=cap")
 
 
-def test_the_keep_line_gives_the_route_flags():
-    flags = ui_options.join_flags(fields(keep_collar="on", without_cap="true"))
-    assert addon_run.keep_line(flags).endswith("--keep-collar --keep-collar-without cap")
-
-
-def test_run_of_finds_a_route_folder_or_the_note_beside_a_result(tmp_path):
-    run = tmp_path / "hero"
-    run.mkdir()
-    (run / "graft.json").write_text("{}")
-    assert addon_run.run_of(run / "hero.glb") == run
-    result = tmp_path / "addon" / "r1.glb"
-    result.parent.mkdir()
-    (result.parent / f"r1.{addon_run.RECORD}").write_text(json.dumps({"run": str(run)}))
-    assert addon_run.run_of(result) == run
-    with pytest.raises(ValueError, match="not from a hero run"):
-        addon_run.run_of(tmp_path / "other.glb")
-
-
-def test_the_manifest_s_commands_reach_the_runner(tmp_path):
-    manifest = ai.read_manifest(HERE / "addon.json")
-    tools = {tool.id: tool for tool in manifest.tools}
-    body = tmp_path / "body.glb"
+def _build(tmp_path, sides=("back",)):
+    """A raw 3D build as AssetFurnace's Pixal3D route leaves it: model, cameras, dump, record naming its pictures."""
+    body = tmp_path / "run" / "body.glb"
+    body.parent.mkdir()
     body.write_bytes(b"glb")
-    (tmp_path / "body.svviews").mkdir()
-    (tmp_path / "body.svviews" / "transforms.json").write_text("{}")
-    (tmp_path / "body.post.bin").write_bytes(b"")
-    picture = tmp_path / "front.png"
-    picture.write_bytes(b"png")
-    blank = {i.id: (i.choices[0] if i.choices else "false" if i.type == "toggle" else "") for i in tools["head"].inputs}
-    raw = {**blank, "picture": str(picture), "body": str(body), "seed": "7", "keep_collar": "on", "without_cap": "true"}
-    argv = ai.build_command(tools["head"], ai.parse_inputs(raw, tools["head"]), out_dir=tmp_path / "out",
-                            blender="blender")
-    rest = argv[argv.index("--") + 1:]
-    assert rest[:2] == ["head", str(tmp_path / "out")]
-    a = addon_run.head_parser().parse_args(rest[2:])
-    command, join, seed = addon_run.head_command(a, Path("python"), tmp_path / "run")
-    assert seed == 7 and command[command.index("--body-dump") + 1] == str(tmp_path / "body.post.bin")
-    assert command[command.index("--head-faces") + 1] == "25000" and "--keep-collar-without" in join
+    (tmp_path / "run" / "body.svviews").mkdir()
+    (tmp_path / "run" / "body.svviews" / "transforms.json").write_text("{}")
+    (tmp_path / "run" / "body.post.bin").write_bytes(b"")
+    record = {}
+    for side, key in (("front", "input"), *((s, f"{s}_input") for s in sides)):
+        picture = tmp_path / f"{side}.png"
+        picture.write_bytes(b"png")
+        record[key] = {"path": str(picture)}
+    body.with_suffix(".provenance.json").write_text(json.dumps(record))
+    return body
+
+
+def test_the_pictures_come_from_the_body_build(tmp_path):
+    body = _build(tmp_path, ("back", "right", "left"))
+    assert sorted(addon_run.body_pictures(body)) == ["back", "front", "left", "right"]
+
+
+def test_a_front_only_build_is_refused(tmp_path):
+    with pytest.raises(ValueError, match="front picture alone"):
+        addon_run.body_pictures(_build(tmp_path, ()))
+
+
+def test_the_manifest_s_command_reaches_the_route(tmp_path):
+    manifest = ai.read_manifest(HERE / "addon.json")
+    (tool,) = manifest.tools
+    body = _build(tmp_path, ("back", "right", "left"))
+    raw = {"body": str(body), "preset": "stand collar", "quality": "fast", "advanced": ""}
+    argv = ai.build_command(tool, ai.parse_inputs(raw, tool), out_dir=tmp_path / "out", blender="blender")
+    a = addon_run.parser().parse_args(argv[argv.index("--") + 1:])
+    command, flags = addon_run.route_command(a, Path("python"), tmp_path / "run_out")
+    assert command[2].endswith("head_route.py") and command[3] == str(tmp_path / "front.png")
+    for side in ("back", "right", "left"):
+        assert command[command.index(f"--{side}") + 1] == str(tmp_path / f"{side}.png")
+    assert "--keep-collar" in flags and "--seed" in flags and "--body-dump" in command

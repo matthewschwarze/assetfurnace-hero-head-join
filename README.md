@@ -1,56 +1,63 @@
 # Hero Head Join
 
-An add-on for [AssetFurnace](https://github.com/Bingeljell/image-to-3dlab) that changes how its hero route joins the
-new head to the body.
+An add-on for [AssetFurnace](https://github.com/Bingeljell/image-to-3dlab) that builds a character's head again, for a
+sharper face, and joins it onto the body.
 
-AssetFurnace's hero route builds a character's head again from a close crop of the picture, for a sharper face, and
-swaps it onto the body. This add-on keeps that route and replaces the join. That's where the stock route tends to leave
-a second pair of ears, flaps of the old neck, a torn collar or a step round the neck. The join gives you:
+AssetFurnace's own hero route builds the head from a close crop of the **front** picture only, so the back of the
+head is a guess. On a bald head that guess can show as a ridge round the crown. This add-on:
 
-- **A straight neck cut** under the jaw, with the new head slid straight back onto the old neck.
-- **Skull fit**: the new head scaled to the old skull, so a head built a little too big doesn't sit low at the chin.
-- **Neck bridge**: both ragged neck edges cut straight, with a skin-coloured strip closing the gap.
-- **Neck fit**: the new neck takes the body's shape where they meet, or only its paint.
-- **Keep collar**: a stand or fold-down collar stays the body's, and the new head loses its own copy of it. Four parts
-  of it (cap, close, patch, liner) can each be left out for a character that one of them spoils.
-- **Liner** and **head steps**: keep a shrunk copy of the old head behind the new one (off by default), and choose how
-  many build steps the new head gets.
+1. **Builds the head from the same pictures as the body.** For a body built from front + back, the head is built
+   from front + back crops; for a four-view body, from all four. Every crop covers the same part of the model, so
+   the pictures agree with each other.
+2. **Joins it with its own neck join**, in place of the stock one, which tends to leave a second pair of ears, flaps
+   of the old neck, a torn collar or a step round the neck:
+   - a straight cut under the jaw, with the head slid straight back onto the old neck;
+   - skull fit, so a head built a little too big doesn't sit low at the chin;
+   - a neck bridge: a skin-coloured strip that closes the gap between the two necks;
+   - neck fit (the new neck takes the body's shape) and keep collar (a stand collar stays the body's), when the
+     neckline needs them.
+
+## Using it
+
+One tool, **Build a hero head** (GPU, about 15-25 min), with four fields:
+
+| Field | What to pick |
+|---|---|
+| **Body** | The body's raw 3D build, made from front + back or from four pictures. The pictures are read from the build itself. |
+| **Neck and collar** | **auto** (start here): the tested join, keeping a collar that stands well above the cut. **bare or open neck**: also fits the new neck to the body's. **stand collar**: always keeps the body's collar. **plain**: the tested join, nothing more. |
+| **Head quality** | **standard**: 25k body + 25k head, 12 build steps. **high**: 35k + 35k, 20 steps. **fast**: 16k + 16k, 8 steps. |
+| **Advanced** | Optional. Leave it empty unless a result needs a nudge (see below). |
 
 It doesn't work on every character. Ones it has struggled with in testing:
 
 - **Hair at the back of the head** (buns, long hair at the nape): a double bun, a hole at the back, a jagged nape.
-  Bald heads join best.
-- **High stiff collars**: a second, jagged collar edge inside the real one. Keep collar removes that, but it can
+  Bald heads join best. Building from front + back is meant to help here; it's still being tested.
+- **High stiff collars**: a second, jagged collar edge inside the real one. Keep collar removes it, but it can
   leave a smeared patch of repainted colour on the collar.
 - **Collars close to the skin in colour**: telling cloth from skin is harder, and part of the neck can go with the
   collar.
 - **Open fold-down collars and V-necks**: the new neck can come out slimmer than the body's, leaving a line or a
   small gap.
 - **Necks that aren't a full ring where they're cut**: no cap goes over the cut, so a dark gap can show from above.
-- **Bodies built from four pictures**: the head is still built from the front crop alone, so hair can fall over the
-  face and the back of the head can come out with a hole.
 
-Try options on a finished head with the quick tool before you build again.
+## Advanced options
 
-## Tools
+Write them in the Advanced box as `name=value`, separated by commas: `neck-fit-depth=0.2, without=cap+patch, seed=7`.
+A switch alone (`neck-fit`) means on, `neck-bridge=off` turns one off, and advanced options win over the preset.
 
-| Tool | What it does | Time |
-|---|---|---|
-| **Build a hero head** | The whole hero route with this join, on a raw Pixal3D build of the picture (its `.svviews` and `.post.bin` beside it). | GPU, 15-25 min |
-| **Try join options (quick)** | Redoes only the join of a finished hero with other options: a hero run's `hero.glb` (AssetFurnace's `output/hero/NAME/hero.glb`) or a Build result. It gives the two parts with their own paint, for looking at rather than shipping, and the log says what to try next. | CPU, about 30 s |
+| Option | Does |
+|---|---|
+| `neck-fit`, `neck-fit-paint-only` | Fit the new neck to the body's shape, or only match its paint at the seam. |
+| `neck-fit-body=0..1`, `neck-fit-depth=0..1` | How much of the difference the body's neck takes; how far down it changes. |
+| `keep-collar`, `without=cap+close+patch+liner` | Keep the body's collar; leave out the parts of it that spoil one character. |
+| `neck-bridge=off`, `skull-fit=off`, `liner=0..1` | Turn the bridge or skull fit off; keep a shrunk copy of the old head behind the new one. |
+| `head-views=front` | Build the head from the front crop alone, as AssetFurnace's own route does. |
+| `body-faces`, `head-faces`, `head-steps`, `seed` | Override the quality preset; repeat a build exactly. |
 
-Every option is a field. The defaults are the settings that worked best in testing: cut at the neck, no liner, skull
-fit on, neck bridge on. Number fields are text boxes: leave one blank for its default.
+From the command line, AssetFurnace wants every field:
 
-From the command line, AssetFurnace needs every field, for example:
-
-    ./lab addon run hero-head-join rejoin --input model=output/hero/NAME/hero.glb --input "cut=at the neck" \
-      --input liner= --input skull_fit=on --input neck_bridge=on --input neck_fit=off --input neck_fit_body= \
-      --input neck_fit_depth= --input keep_collar=on --input without_cap=true --input without_close=false \
-      --input without_patch=false --input without_liner=false --yes
-
-The route also runs on its own, with the same flags as AssetFurnace's `scripts/hero_route.py` plus the join options:
-`<install>/.venv/bin/python head_route.py picture.png --out RUN --body BODY.glb ... --keep-collar`.
+    ./lab addon run hero-head-join head --input body=output/NAME__pixal3d__STAMP/NAME__pixal3d__STAMP.glb \
+      --input preset=auto --input quality=standard --input advanced= --yes
 
 ## Install
 
@@ -61,11 +68,12 @@ nothing.
 
 ## How it works
 
-- `head_join.py`: AssetFurnace's `image_to_3dlab.hero`, with its own `graft` (the join) and the helpers that `graft`
-  needs. Everything else is imported from your install, so AssetFurnace's fixes reach it.
-- `head_route.py`: AssetFurnace's `scripts/hero_route.py`, with its own `main` (the join flags) and `head_command`
-  (`--head-steps`).
-- `rejoin.py`: the quick join on a finished run folder.
+- `head_route.py`: AssetFurnace's `scripts/hero_route.py` with its own `main`: head crops from every picture, the
+  head built from all of them, then this join.
+- `head_views.py`: the crops. Each picture is a view of the same model from another side, so the head's vertices
+  are turned to that view and projected the way AssetFurnace crops the front.
+- `head_join.py`: AssetFurnace's `image_to_3dlab.hero`, with its own `graft` (the join) and the helpers it needs.
+  Everything else is imported from your install, so AssetFurnace's fixes reach it.
 - `addon_run.py`, `ui_options.py`: what AssetFurnace runs (inside Blender), and the fields as route flags.
 - `afroot.py`: finds the install (`I2L_ROOT`, the `addons/` folder it sits in, or the venv running it).
 
