@@ -1,12 +1,12 @@
 """Redo only the head join of a finished hero run, with other join options: a quick look (CPU, about 30 s).
 
-    python rejoin.py RUN_FOLDER OUT.glb REPORT.json [join flags, as wilds_route.py takes them]
+    python rejoin.py RUN_FOLDER OUT.glb REPORT.json [join flags, as head_route.py takes them]
 
 A hero run folder keeps all the join needs: the body (`body.glb`), its throwaway rig (`measure_rig.glb`), the head
 (`head_baked.glb`), the two cut-outs and the crop (`graft.json`). This joins them again as the route does at its
 graft step and writes the two parts (Body, Head) with their own paint: no single texture, no compression, no
 check renders. It is the join to look at, not the file to ship; to keep the options, run the whole route again
-(or `tools/lab char face NAME --regraft` with the options this prints) and it does the rest.
+with them and it does the rest.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ def missing(run: Path) -> list[str]:
 
 
 def join_parser() -> argparse.ArgumentParser:
-    """The route's join flags (see `wilds_route.py`); one this does not know stops the run."""
+    """The route's join flags (see `head_route.py`); one this does not know stops the run."""
     p = argparse.ArgumentParser(prog="rejoin", description=__doc__.splitlines()[0])
     p.add_argument("run", type=Path)
     p.add_argument("out", type=Path)
@@ -47,7 +47,7 @@ def join_parser() -> argparse.ArgumentParser:
 
 
 def graft_kwargs(a: argparse.Namespace) -> dict:
-    """The parsed flags as `wilds_hero.graft`'s keyword arguments, as `wilds_route.main` hands them over."""
+    """The parsed flags as `head_join.graft`'s keyword arguments, as `head_route.main` hands them over."""
     out = {"skull_fit": a.skull_fit, "neck_bridge": a.neck_bridge, "neck_fit": a.neck_fit, "neck_fit_body": a.neck_fit_body,
                "neck_fit_depth": a.neck_fit_depth, "neck_fit_shape": not a.neck_fit_paint_only, "keep_collar": a.keep_collar,
                "keep_collar_without": tuple(part for part in a.keep_collar_without.split(",") if part),
@@ -61,7 +61,7 @@ def rejoin(run: Path, out: Path, report_path: Path, kwargs: dict) -> dict:
     import trimesh
     from image_to_3dlab.pixal3d_native import smooth_normals
 
-    import wilds_hero as hero
+    import head_join as hero
 
     body = trimesh.load(run / "body.glb", force="mesh", process=False)
     positions, joints = hero.skinned_vertices((run / "measure_rig.glb").read_bytes())

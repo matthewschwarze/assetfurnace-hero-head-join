@@ -8,7 +8,7 @@
     "url": "https://github.com/matthewschwarze"
   },
   "licence": "Apache-2.0",
-  "summary": "The Wilds' own hero head join: AssetFurnace's hero route with a straight neck cut, a neck bridge, a neck fit and a kept collar, every option a field, and a quick re-join to try them on a finished head.",
+  "summary": "A different head join for AssetFurnace's hero route: a straight neck cut, a neck bridge, a neck fit and a kept collar, every option a field, and a quick re-join to try them on a finished head.",
   "runs": "local",
   "needs": {
     "assetfurnace": ">=0.6.0",
@@ -36,7 +36,7 @@
     {
       "id": "head",
       "label": "Build a hero head",
-      "hint": "The whole hero route with the Wilds join (GPU, about 15-25 min): the head is built again from a close crop of the picture and joined onto the body. Defaults are the Wilds ones (tools/char.py).",
+      "hint": "The whole hero route with this add-on's join (GPU, about 15-25 min): the head is built again from a close crop of the picture and joined onto the body. The defaults are the settings that worked best in testing.",
       "inputs": [
         {
           "id": "picture",
@@ -222,7 +222,7 @@
     {
       "id": "rejoin",
       "label": "Try join options (quick)",
-      "hint": "Redo only the join of a finished hero with other options (CPU, about 30 s): two parts with their own paint, to look at, not to ship. The log prints the char face line that keeps them.",
+      "hint": "Redo only the join of a finished hero with other options (CPU, about 30 s): two parts with their own paint, to look at, not to ship. The log says what to try next.",
       "inputs": [
         {
           "id": "model",

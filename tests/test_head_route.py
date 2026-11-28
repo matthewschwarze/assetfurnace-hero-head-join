@@ -1,7 +1,7 @@
 """The route's own additions: the head's build command."""
 from __future__ import annotations
 
-import wilds_route as hero_route
+import head_route as hero_route
 
 
 def test_head_command_passes_steps_only_when_asked(tmp_path):

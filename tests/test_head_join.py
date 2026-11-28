@@ -1,7 +1,7 @@
-"""The Wilds join's own maths: the straight neck cut, the bridge, the neck fit, the kept collar.
+"""The join's own maths: the straight neck cut, the bridge, the neck fit, the kept collar.
 
 These moved here with the code from AssetFurnace's `tests/test_hero.py` (2026-11-28), unchanged but for the import:
-they test `wilds_hero`, which is AssetFurnace's `image_to_3dlab.hero` with the Wilds join on top.
+they test `head_join`, which is AssetFurnace's `image_to_3dlab.hero` with this join on top.
 """
 from __future__ import annotations
 
@@ -9,13 +9,13 @@ import numpy as np
 import pytest
 from PIL import Image
 
-import wilds_hero as hero
+import head_join as hero
 
 
 def test_drop_scraps_keeps_small_pieces_inside_the_neck_and_drops_flaps_outside():
     import trimesh
 
-    from wilds_hero import drop_scraps
+    from head_join import drop_scraps
     head = trimesh.creation.icosphere(subdivisions=3, radius=0.1)
     head.apply_translation([0, 0.4, 0])
     skin = trimesh.creation.cylinder(radius=0.03, height=0.06)
@@ -30,7 +30,7 @@ def test_drop_scraps_keeps_small_pieces_inside_the_neck_and_drops_flaps_outside(
 
 
 def test_neck_back_gap_measures_how_far_the_new_neck_stands_in_front_of_the_old_one():
-    from wilds_hero import neck_back_gap
+    from head_join import neck_back_gap
     ys = np.linspace(0.30, 0.40, 161)
     old = np.array([[0.0, y, -0.04 if y < 0.35 else -0.03] for y in ys])          # old neck back, then skull
     new = np.array([[0.0, y, -0.025 if y < 0.35 else -0.03] for y in ys])         # new neck 1.5 cm forward
@@ -41,7 +41,7 @@ def test_neck_back_gap_measures_how_far_the_new_neck_stands_in_front_of_the_old_
 def test_clip_below_cuts_crossing_triangles_on_the_plane_and_keeps_the_rest():
     import trimesh
 
-    from wilds_hero import clip_below
+    from head_join import clip_below
     v = np.array([[0, 0, 0], [1, 0, 0], [0, 2, 0], [1, 2, 0]], float)
     f = np.array([[0, 1, 2], [1, 3, 2]])
     uv = v[:, :2] / 2
@@ -56,7 +56,7 @@ def test_clip_below_cuts_crossing_triangles_on_the_plane_and_keeps_the_rest():
 def test_drop_scraps_treats_texture_seams_as_joined():
     import trimesh
 
-    from wilds_hero import drop_scraps
+    from head_join import drop_scraps
     head = trimesh.creation.icosphere(subdivisions=3, radius=0.1)
     head.apply_translation([0, 0.4, 0])
     neck = trimesh.creation.cylinder(radius=0.03, height=0.2, sections=100)   # 400 faces: kept whole, not halves
@@ -97,7 +97,7 @@ def _radius(mesh):
 
 
 def test_ring_reach_takes_the_neck_skin_not_a_collar_and_says_where_nothing_is():
-    from wilds_hero import ring_reach
+    from head_join import ring_reach
 
     def square(half):
         c = np.array([[-half, -half], [half, -half], [half, half], [-half, half]], float)
@@ -114,7 +114,7 @@ def test_ring_reach_takes_the_neck_skin_not_a_collar_and_says_where_nothing_is()
 
 
 def test_bridge_neck_cuts_both_ragged_necks_straight_and_closes_the_gap():
-    from wilds_hero import bridge_neck, bridge_ring, neck_centre
+    from head_join import bridge_neck, bridge_ring, neck_centre
     body = _tube(0.040, 0.0, 0.32, ragged=(0.30, 0.33))
     head = _tube(0.035, 0.29, 0.50, ragged=(0.28, 0.31), seed=1)
     new_body, new_head, report = bridge_neck(body, head, cut=0.30, ring=0.04, head_height=0.2)
@@ -135,7 +135,7 @@ def test_bridge_neck_cuts_both_ragged_necks_straight_and_closes_the_gap():
 def test_bridge_neck_leaves_a_collar_standing():
     import trimesh
 
-    from wilds_hero import bridge_neck
+    from head_join import bridge_neck
     neck = _tube(0.040, 0.0, 0.32, ragged=(0.30, 0.33))
     collar = _tube(0.060, 0.20, 0.33)
     body = trimesh.util.concatenate([neck, collar])
@@ -148,7 +148,7 @@ def test_bridge_neck_leaves_a_collar_standing():
 
 
 def test_bridge_neck_changes_nothing_when_there_is_no_seam_to_close():
-    from wilds_hero import bridge_neck, bridge_notes
+    from head_join import bridge_neck, bridge_notes
     body = _tube(0.040, 0.0, 0.32, ragged=(0.30, 0.33))
     deep = _tube(0.035, 0.25, 0.50)                                                  # the head's neck runs into the body
     same_body, same_head, report = bridge_neck(body, deep, cut=0.30, ring=0.04, head_height=0.2)
@@ -161,18 +161,18 @@ def test_bridge_neck_changes_nothing_when_there_is_no_seam_to_close():
 
 
 def test_bridge_notes_flags_a_tall_bridge_only():
-    from wilds_hero import bridge_notes
+    from head_join import bridge_notes
     assert bridge_notes(None) == [] and bridge_notes({"height_share": 0.05}) == []
     assert "tall" in bridge_notes({"height_share": 0.2})[0]
 
 
 def _ring_at(mesh, height, axis=(0.0, 0.0)):
-    from wilds_hero import fit_angles, ring_reach, ring_segments
+    from head_join import fit_angles, ring_reach, ring_segments
     return ring_reach(ring_segments(mesh, height, np.asarray(axis, float))[0], fit_angles())
 
 
 def test_split_at_puts_a_ring_of_points_on_the_plane_and_keeps_the_shape():
-    from wilds_hero import split_at
+    from head_join import split_at
     tube = _tube(0.04, 0.0, 0.1, rings=3)
     cut = split_at(tube, 0.05)
     on_plane = np.isclose(cut.vertices[:, 1], 0.05)
@@ -187,7 +187,7 @@ def test_split_at_puts_a_ring_of_points_on_the_plane_and_keeps_the_shape():
 def test_tint_paint_changes_only_the_triangles_that_have_a_tint():
     import trimesh
 
-    from wilds_hero import tint_paint
+    from head_join import tint_paint
     v = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0]], float)
     uv = np.array([[0, 0], [0.4, 0], [0, 0.4], [1, 1]], float)
     material = trimesh.visual.material.PBRMaterial(baseColorTexture=Image.new("RGB", (64, 64), (100, 100, 100)))
@@ -203,7 +203,7 @@ def test_tint_paint_changes_only_the_triangles_that_have_a_tint():
 def test_fit_neck_gives_a_slim_neck_the_body_s_shape_and_leaves_the_head_above_alone():
     from scipy.spatial import cKDTree
 
-    from wilds_hero import fit_neck, fit_notes
+    from head_join import fit_neck, fit_notes
     body = _tube(0.040, 0.10, 0.30)
     head = _tube(0.032, 0.27, 0.50)
     head.vertices = head.vertices + [0.0, 0.0, 0.004]                  # slimmer, and standing further forward
@@ -224,7 +224,7 @@ def test_fit_neck_gives_a_slim_neck_the_body_s_shape_and_leaves_the_head_above_a
 
 
 def test_fit_neck_pulls_a_neck_that_ends_too_high_down_onto_the_body():
-    from wilds_hero import fit_neck
+    from head_join import fit_neck
     body = _tube(0.040, 0.10, 0.30)
     head = _tube(0.036, 0.30, 0.50, ragged=(0.30, 0.315))             # ragged, and whole only well above the body
     _, new_head, report = fit_neck(body, head, cut=0.30, ring=0.04, head_height=0.2, body_share=0.0)
@@ -240,7 +240,7 @@ def test_fit_neck_pulls_a_neck_that_ends_too_high_down_onto_the_body():
 def test_fit_neck_leaves_cloth_and_torn_necks_alone():
     import trimesh
 
-    from wilds_hero import fit_neck, fit_notes
+    from head_join import fit_neck, fit_notes
     head = _tube(0.032, 0.27, 0.50)
     collar = _tube(0.040, 0.10, 0.30)
     collar.visual.material = trimesh.visual.material.PBRMaterial(baseColorTexture=Image.new("RGB", (8, 8), (120, 30, 30)))
@@ -256,7 +256,7 @@ def test_fit_neck_leaves_cloth_and_torn_necks_alone():
 def test_fit_neck_takes_the_body_s_skin_colour_at_the_edge_and_fades_it_out():
     import trimesh
 
-    from wilds_hero import fit_neck, sample_texture
+    from head_join import fit_neck, sample_texture
     body = _tube(0.040, 0.10, 0.30)
     body.visual.material = trimesh.visual.material.PBRMaterial(baseColorTexture=Image.new("RGB", (8, 8), (180, 135, 110)))
     head = _tube(0.036, 0.27, 0.50)
@@ -275,7 +275,7 @@ def test_fit_neck_takes_the_body_s_skin_colour_at_the_edge_and_fades_it_out():
 def test_stump_room_is_the_free_skin_between_the_edge_and_a_collar():
     import trimesh
 
-    from wilds_hero import fit_angles, stump_room
+    from head_join import fit_angles, stump_room
     bare = _tube(0.040, 0.10, 0.30)
     foot = np.full(len(fit_angles()), 0.040)
     assert stump_room(bare, 0.299, foot, np.zeros(2), 0.2) == pytest.approx(0.12 * 0.2 - 0.015 * 0.2, abs=0.002)
@@ -291,7 +291,7 @@ def test_stump_room_is_the_free_skin_between_the_edge_and_a_collar():
 def test_fit_stump_shrinks_the_whole_neck_base_as_one_field_and_leaves_the_rest_alone():
     import trimesh
 
-    from wilds_hero import FIT_DEPTH, fit_angles, fit_stump
+    from head_join import FIT_DEPTH, fit_angles, fit_stump
     skin, wall, collar, chest = (_tube(r, 0.10, 0.30) for r in (0.040, 0.038, 0.046, 0.100))
     body = trimesh.util.concatenate([skin, wall, collar, chest])
     rays = len(fit_angles())
@@ -315,7 +315,7 @@ def test_fit_stump_shrinks_the_whole_neck_base_as_one_field_and_leaves_the_rest_
 
 
 def test_fit_stump_grows_a_painted_strip_up_to_the_target_ring():
-    from wilds_hero import fit_angles, fit_stump
+    from head_join import fit_angles, fit_stump
     body = _tube(0.040, 0.10, 0.30)
     rays = len(fit_angles())
     new_body, report = fit_stump(body, 0.30, np.full(rays, 0.040), np.full(rays, 0.036), 0.012, np.zeros(2), 0.2)
@@ -328,7 +328,7 @@ def test_fit_stump_grows_a_painted_strip_up_to_the_target_ring():
 
 
 def test_fit_neck_lets_the_body_grow_up_so_the_head_s_neck_stays_as_it_is():
-    from wilds_hero import fit_neck
+    from head_join import fit_neck
     body = _tube(0.040, 0.10, 0.30)
     head = _tube(0.036, 0.30, 0.50, ragged=(0.30, 0.315))
     pulled = fit_neck(body, head, cut=0.30, ring=0.04, head_height=0.2, body_share=0.0)[2]
@@ -345,7 +345,7 @@ def test_fit_neck_lets_the_body_grow_up_so_the_head_s_neck_stays_as_it_is():
 def test_seam_normals_gives_two_parts_one_set_of_normals_along_their_seam():
     from image_to_3dlab.pixal3d_native import smooth_normals
 
-    from wilds_hero import fit_seams, seam_normals
+    from head_join import fit_seams, seam_normals
     lower, upper = _tube(0.040, 0.20, 0.30, rings=4), _tube(0.040, 0.30, 0.40, rings=4)
     upper.vertices[:, [0, 2]] *= (1 + 4 * (upper.vertices[:, 1] - 0.30))[:, None]      # a cone on a tube: a crease
     parts = [(m.vertices, smooth_normals(m.vertices, m.faces)) for m in (lower, upper)]
@@ -374,7 +374,7 @@ def _half_collared_body():
 def test_fit_neck_fits_the_bare_part_of_a_ring_and_leaves_the_part_under_a_collar_alone():
     from scipy.spatial import cKDTree
 
-    from wilds_hero import fit_neck, fit_seams, ring_angle
+    from head_join import fit_neck, fit_seams, ring_angle
     body, head = _half_collared_body(), _tube(0.036, 0.27, 0.50)
     new_body, new_head, report = fit_neck(body, head, cut=0.30, ring=0.04, head_height=0.2)
     assert "skipped" not in report and 0.45 < report["collar_share"] < 0.7
@@ -401,7 +401,7 @@ def test_fit_neck_fits_the_bare_part_of_a_ring_and_leaves_the_part_under_a_colla
 def test_fit_neck_calls_lit_skin_skin_and_only_another_hue_or_a_wide_ring_cloth():
     import trimesh
 
-    from wilds_hero import fit_neck
+    from head_join import fit_neck
     head = _tube(0.036, 0.27, 0.50)                                     # skin (200, 150, 120)
     pale = _tube(0.040, 0.10, 0.30)
     pale.visual.material = trimesh.visual.material.PBRMaterial(baseColorTexture=Image.new("RGB", (8, 8), (255, 205, 168)))
@@ -414,7 +414,7 @@ def test_fit_neck_calls_lit_skin_skin_and_only_another_hue_or_a_wide_ring_cloth(
 def test_fit_neck_can_match_the_paint_and_move_nothing():
     import trimesh
 
-    from wilds_hero import fit_neck, sample_texture
+    from head_join import fit_neck, sample_texture
     body = _tube(0.040, 0.10, 0.30)
     body.visual.material = trimesh.visual.material.PBRMaterial(baseColorTexture=Image.new("RGB", (8, 8), (180, 135, 110)))
     head = _tube(0.040, 0.27, 0.50)
@@ -430,7 +430,7 @@ def test_fit_neck_can_match_the_paint_and_move_nothing():
 
 
 def _angles():
-    from wilds_hero import fit_angles
+    from head_join import fit_angles
     return fit_angles()
 
 
@@ -506,7 +506,7 @@ def test_end_straight_cuts_the_head_along_one_height():
 def test_tint_paint_toward_a_colour_covers_what_was_painted_there():
     import trimesh
 
-    from wilds_hero import tint_paint
+    from head_join import tint_paint
     v = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0]], float)
     uv = np.array([[0, 0], [0.4, 0], [0, 0.4], [1, 1]], float)
     material = trimesh.visual.material.PBRMaterial(baseColorTexture=Image.new("RGB", (64, 64), (250, 250, 250)))
@@ -519,7 +519,7 @@ def test_tint_paint_toward_a_colour_covers_what_was_painted_there():
 
 
 def test_close_limits_only_for_cloth_near_the_skin_in_colour():
-    from wilds_hero import FIT_CLOTH, FIT_HUE, close_limits, cloth_paint
+    from head_join import FIT_CLOTH, FIT_HUE, close_limits, cloth_paint
     skin, rust = np.array([0.51, 0.33, 0.24]), np.array([0.58, 0.27, 0.22])     # pc_f04b
     assert close_limits(skin, np.array([0.17, 0.23, 0.30])) is None             # blue on skin: the usual limits do
     assert close_limits(skin, skin + 0.01) is None                              # bare skin under the cut
@@ -532,7 +532,7 @@ def test_close_limits_only_for_cloth_near_the_skin_in_colour():
 
 
 def test_walled_in_finds_the_patch_shut_in_under_the_top():
-    from wilds_hero import walled_in
+    from head_join import walled_in
     # Two strips of loose points: one stays under the top, one runs on up past it.
     heights = np.array([0.0, 0.0, 0.1, 0.1, 0.0, 0.0, 0.5, 0.5, 0.0])
     faces = np.array([[0, 1, 2], [1, 3, 2], [4, 5, 6], [5, 7, 6]])
@@ -541,14 +541,14 @@ def test_walled_in_finds_the_patch_shut_in_under_the_top():
 
 
 def test_graft_refuses_an_unknown_part_to_leave_out():
-    from wilds_hero import OWN_PARTS, graft
+    from head_join import OWN_PARTS, graft
     with pytest.raises(ValueError, match="hat"):
         graft(None, None, None, None, None, None, None, None, keep_collar=True, keep_collar_without=("hat",))
     assert set(OWN_PARTS) == {"cap", "close", "liner", "patch"}
 
 
 def test_own_notes_say_what_to_leave_out_next():
-    from wilds_hero import own_notes
+    from head_join import own_notes
     assert own_notes(None) == []
     assert own_notes({"skipped": "the body has no collar above the cut", "expected": True}) == []
     plain = {"close_colours": False, "repainted_points": 0, "cap_faces": 144}

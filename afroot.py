@@ -1,6 +1,6 @@
 """Find the AssetFurnace install this add-on runs against and put its code on the path.
 
-The add-on's modules import AssetFurnace's own `image_to_3dlab.hero` and `scripts/hero_route.py` and add the Wilds
+The add-on's modules import AssetFurnace's own `image_to_3dlab.hero` and `scripts/hero_route.py` and add this
 join on top, so they need the install first on `sys.path`. The install is, in this order: `I2L_ROOT`; the folder this
 add-on sits in when it is installed (`<install>/addons/hero-head-join`); the install whose venv runs this Python
 (`<install>/.venv/bin/python`).

@@ -8,9 +8,9 @@ import pytest
 from image_to_3dlab import addons as ai
 
 import addon_run
+import head_route
 import rejoin
 import ui_options
-import wilds_route
 
 HERE = Path(__file__).resolve().parents[1]
 
@@ -19,8 +19,7 @@ def fields(**given):
     return ui_options.parser().parse_args([f"--{k.replace('_', '-')}={v}" for k, v in given.items()])
 
 
-def test_the_defaults_are_the_wilds_ones():
-    # tools/char.py HERO_OPTIONS: --liner 0 --cut-at neck --skull-fit --neck-bridge
+def test_the_defaults_are_the_tested_ones():
     assert ui_options.join_flags(fields()) == ["--cut-at", "neck", "--liner", "0", "--skull-fit", "--neck-bridge"]
 
 
@@ -45,18 +44,15 @@ def test_every_join_flag_is_one_the_route_and_the_rejoin_take():
     flags = ui_options.join_flags(fields(neck_fit="paint only", neck_fit_body="0.5", neck_fit_depth="0.2",
                                          keep_collar="on", without_close="true", liner="0.1"))
     rejoin.join_parser().parse_args(["run", "out.glb", "report.json", *flags])
-    source = (HERE / "wilds_route.py").read_text()
+    source = (HERE / "head_route.py").read_text()
     for flag in (f for f in flags if f.startswith("--")):
         assert f'"{flag}"' in source, flag
-    assert wilds_route.head_command  # the route module imports against the install
+    assert head_route.head_command  # the route module imports against the install
 
 
-def test_char_face_line_drops_its_own_defaults():
+def test_the_keep_line_gives_the_route_flags():
     flags = ui_options.join_flags(fields(keep_collar="on", without_cap="true"))
-    assert ui_options.char_face_flags(flags) == ["--keep-collar", "--without", "cap"]
-    run = Path("/x/output/hero/pc_f04b")
-    assert addon_run.char_line(run, flags).endswith("char face pc_f04b --regraft --keep-collar --without cap")
-    assert "for looking only" in addon_run.char_line(run, ui_options.join_flags(fields(skull_fit="off")))
+    assert addon_run.keep_line(flags).endswith("--keep-collar --keep-collar-without cap")
 
 
 def test_run_of_finds_a_route_folder_or_the_note_beside_a_result(tmp_path):

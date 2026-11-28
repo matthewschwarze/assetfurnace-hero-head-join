@@ -8,7 +8,7 @@ Copyright 2026 Bingeljell and image-to-3dlab contributors
 https://github.com/Bingeljell/image-to-3dlab
 Apache License, Version 2.0.
 
-`wilds_hero.py` and `wilds_route.py` extend that project's `image_to_3dlab/hero.py` and `scripts/hero_route.py`:
+`head_join.py` and `head_route.py` extend that project's `image_to_3dlab/hero.py` and `scripts/hero_route.py`:
 `graft` and `main` are modified copies of theirs, and every other name is imported from the installed
 AssetFurnace at run time. The tests in `tests/test_af_hero.py` are loaded from the install's own test suite.
 This add-on downloads no models; it uses those AssetFurnace sets up (see addon.json).

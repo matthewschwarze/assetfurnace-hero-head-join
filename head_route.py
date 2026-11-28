@@ -1,6 +1,6 @@
-"""Build a hero character with the Wilds join: AssetFurnace's hero route, our head join.
+"""Build a hero character with this add-on's head join: AssetFurnace's hero route, a different join.
 
-    python wilds_route.py picture.png --out RUN --body BODY.glb --body-views BODY.svviews ... [join options]
+    python head_route.py picture.png --out RUN --body BODY.glb --body-views BODY.svviews ... [join options]
 
 Same steps, files and flags as AssetFurnace's `scripts/hero_route.py` (see its docstring), with these on top:
 `--liner`, `--skull-fit`, `--neck-bridge`, `--neck-fit` (+ `--neck-fit-body`, `--neck-fit-depth`,
@@ -148,7 +148,7 @@ def main() -> int:
     )
     from PIL import Image
 
-    import wilds_hero as hero
+    import head_join as hero
 
     out = (args.out or REPO / "output" / "hero" / args.picture.stem[:60]).resolve()
     run = Run(out)

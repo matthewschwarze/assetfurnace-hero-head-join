@@ -2,7 +2,7 @@
 
 AssetFurnace hands every field over as text (toggles as true/false) and refuses an empty number or file field, so
 numbers are text fields where blank means the default, and each on/off choice lists its default first. The
-defaults are the Wilds ones, what `tools/char.py` passes (`HERO_OPTIONS`): cut at the neck, no old head kept under
+defaults are the settings that worked best in testing: cut at the neck, no old head kept under
 the new one, skulls fitted, neck bridge on.
 """
 
@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import argparse
 
-PARTS = ("cap", "close", "patch", "liner")      # wilds_hero.OWN_PARTS: what --keep-collar can leave out
+PARTS = ("cap", "close", "patch", "liner")      # head_join.OWN_PARTS: what --keep-collar can leave out
 CUTS = {"at the neck": "neck", "whole head": None}
 ON_OFF = ("on", "off")
 NECK_FITS = ("off", "on", "paint only")
@@ -77,21 +77,3 @@ def join_flags(a: argparse.Namespace) -> list[str]:
     elif without:
         raise ValueError("the keep-collar parts to leave out only apply with Keep collar on")
     return flags
-
-
-def char_face_flags(flags: list[str]) -> list[str]:
-    """FLAGS as `tools/char.py face` takes them: its own defaults dropped, `--without` for the collar's parts."""
-    out, skip = [], {"--cut-at": 2, "--liner": 2, "--skull-fit": 1, "--neck-bridge": 1}
-    i = 0
-    while i < len(flags):
-        flag = flags[i]
-        if flag in skip and (flag not in ("--cut-at", "--liner") or flags[i + 1] in ("neck", "0")):
-            i += skip[flag]
-            continue
-        if flag == "--keep-collar-without":
-            out += ["--without", flags[i + 1]]
-            i += 2
-            continue
-        out.append(flag)
-        i += 1
-    return out

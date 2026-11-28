@@ -1,7 +1,7 @@
-"""The Wilds hero join: AssetFurnace's `image_to_3dlab.hero` with our neck and collar work on top.
+"""The head join: AssetFurnace's `image_to_3dlab.hero` with neck and collar work on top.
 
 Everything AssetFurnace's module has is used as it is (imported below, private names too). This file holds only
-what the Wilds join adds or changes:
+what this join adds or changes:
 
 - `graft` (replaces AssetFurnace's): the join itself, with `liner`, `skull_fit`, `neck_bridge`, `neck_fit` (and
   `neck_fit_body`, `neck_fit_depth`, `neck_fit_shape`), `keep_collar` and `keep_collar_without` on top of `cut_at`;
@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import numpy as np
 
-# AssetFurnace's module as it is: all of it for whoever imports this module in its place (the Wilds tools call
+# AssetFurnace's module as it is: all of it for whoever imports this module in its place (tools may call
 # `picture_box`, `regions`, ... on it), and by name the parts the code below uses.
 from image_to_3dlab.hero import *
 from image_to_3dlab.hero import (
