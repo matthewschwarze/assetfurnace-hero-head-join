@@ -54,7 +54,7 @@ def test_every_join_flag_is_one_the_route_and_the_rejoin_take():
 def test_char_face_line_drops_its_own_defaults():
     flags = ui_options.join_flags(fields(keep_collar="on", without_cap="true"))
     assert ui_options.char_face_flags(flags) == ["--keep-collar", "--without", "cap"]
-    run = Path("/x/chars/pc_f04b/hero")
+    run = Path("/x/output/hero/pc_f04b")
     assert addon_run.char_line(run, flags).endswith("char face pc_f04b --regraft --keep-collar --without cap")
     assert "for looking only" in addon_run.char_line(run, ui_options.join_flags(fields(skull_fit="off")))
 

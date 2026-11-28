@@ -227,7 +227,7 @@
         {
           "id": "model",
           "type": "model",
-          "label": "A finished hero: a run's hero.glb (chars/NAME/hero/hero.glb) or a Build result"
+          "label": "A finished hero: a run's hero.glb (output/hero/NAME/hero.glb) or a Build result"
         },
         {
           "id": "cut",

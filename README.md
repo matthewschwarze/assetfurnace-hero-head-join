@@ -18,14 +18,14 @@ without installing it.
 | Tool | What it does | Time |
 |---|---|---|
 | **Build a hero head** (`head`) | The whole route on a raw Pixal3D build of the picture (its `.svviews` and `.post.bin` beside it). | GPU, 15-25 min |
-| **Try join options (quick)** (`rejoin`) | Redo only the join of a finished hero with other options. Takes a run's `hero.glb` or a Build result. Gives the two parts with their own paint, for looking at, not for shipping. The log prints the `char face` line that keeps the options. | CPU, about 30 s |
+| **Try join options (quick)** (`rejoin`) | Redo only the join of a finished hero with other options. Takes a run's `hero.glb` (`char face` runs: AssetFurnace's `output/hero/NAME/hero.glb`) or a Build result. Gives the two parts with their own paint, for looking at, not for shipping. The log prints the `char face` line that keeps the options. | CPU, about 30 s |
 
 Every join option is a field. The defaults are the Wilds ones (`tools/char.py` `HERO_OPTIONS`): cut at the neck,
 liner 0, skull fit on, neck bridge on. Number fields are text boxes: leave one blank for its default.
 
 From the command line, AssetFurnace wants every field, e.g.:
 
-    tools/lab addon run wilds-hero rejoin --input model=.../chars/NAME/hero/hero.glb --input "cut=at the neck" \
+    tools/lab addon run wilds-hero rejoin --input model=assetfurnace/output/hero/NAME/hero.glb --input "cut=at the neck" \
       --input liner= --input skull_fit=on --input neck_bridge=on --input neck_fit=off --input neck_fit_body= \
       --input neck_fit_depth= --input keep_collar=on --input without_cap=true --input without_close=false \
       --input without_patch=false --input without_liner=false --yes

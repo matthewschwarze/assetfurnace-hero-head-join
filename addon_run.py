@@ -107,13 +107,14 @@ def run_of(model: Path) -> Path:
     note = model.with_name(f"{model.stem}.{RECORD}")
     if note.is_file():
         return Path(json.loads(note.read_text())["run"])
-    raise ValueError(f"{model.name} is not from a hero run: pick a run's hero.glb (e.g. chars/NAME/hero/hero.glb) "
+    raise ValueError(f"{model.name} is not from a hero run: pick a run's hero.glb (e.g. output/hero/NAME/hero.glb) "
                      "or a result of this add-on's Build tool")
 
 
 def char_line(run: Path, join: list[str]) -> str:
-    """The `char face` command that keeps JOIN for the character this run belongs to (chars/NAME/hero)."""
-    name = run.parent.name if run.name == "hero" else "NAME"
+    """The `char face` command that keeps JOIN for the character this run belongs to (`char face` runs land in
+    AssetFurnace's output/hero/NAME)."""
+    name = run.name if run.parent.name == "hero" else "NAME"
     flags = ui_options.char_face_flags(join)
     line = f"to keep these options: tools/lab char face {name} --regraft {' '.join(flags) or '--plain-join'}"
     defaults = {"--cut-at", "--skull-fit", "--neck-bridge"} - set(join)
